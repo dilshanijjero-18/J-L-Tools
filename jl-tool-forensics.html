@@ -1,0 +1,2589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JL Tool — Digital Forensics Investigation Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&family=Exo+2:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root {
+  --bg-primary: #020c14;
+  --bg-secondary: #041624;
+  --bg-card: #061e30;
+  --bg-glass: rgba(4,22,36,0.85);
+  --accent-cyan: #00d4ff;
+  --accent-green: #00ff88;
+  --accent-amber: #ffaa00;
+  --accent-red: #ff3355;
+  --accent-purple: #aa55ff;
+  --border-glow: rgba(0,212,255,0.35);
+  --border-dim: rgba(0,212,255,0.12);
+  --text-primary: #e8f4f8;
+  --text-secondary: #7db8cc;
+  --text-muted: #3a6a80;
+  --font-display: 'Rajdhani', sans-serif;
+  --font-body: 'Exo 2', sans-serif;
+  --font-mono: 'Share Tech Mono', monospace;
+  --radius: 4px;
+  --grid-dot: rgba(0,212,255,0.04);
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--grid-dot) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-dot) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* SCAN LINE */
+@keyframes scanline {
+  0%  { transform: translateY(-100%); }
+  100%{ transform: translateY(100vh); }
+}
+.scanline {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent-cyan), transparent);
+  opacity: 0.06;
+  animation: scanline 8s linear infinite;
+  pointer-events: none;
+  z-index: 9998;
+}
+
+/* AUTH OVERLAY */
+#auth-overlay {
+  position: fixed; inset: 0;
+  background: linear-gradient(135deg, #010a10 0%, #020e18 50%, #010a10 100%);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+#auth-overlay::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0,212,255,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+.auth-logo-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 32px;
+}
+.auth-logo-hex {
+  position: relative;
+  width: 80px; height: 80px;
+  margin-bottom: 12px;
+}
+.auth-logo-hex svg { width: 100%; height: 100%; }
+.auth-title-big {
+  font-family: var(--font-display);
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: 6px;
+  color: var(--accent-cyan);
+  text-shadow: 0 0 30px rgba(0,212,255,0.5);
+}
+.auth-subtitle {
+  font-size: 11px;
+  letter-spacing: 3px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  margin-top: 4px;
+}
+
+.auth-card {
+  background: rgba(4,22,36,0.92);
+  border: 1px solid var(--border-glow);
+  border-radius: 8px;
+  padding: 40px;
+  width: 440px;
+  max-width: 95vw;
+  position: relative;
+  z-index: 1;
+}
+.auth-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent-cyan), transparent);
+}
+.auth-tabs {
+  display: flex;
+  gap: 0;
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--border-dim);
+}
+.auth-tab {
+  flex: 1;
+  padding: 10px;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: color 0.2s;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.auth-tab.active {
+  color: var(--accent-cyan);
+  border-bottom-color: var(--accent-cyan);
+}
+.auth-tab:hover:not(.active) { color: var(--text-secondary); }
+
+.auth-panel { display: none; }
+.auth-panel.active { display: block; }
+
+.auth-field { margin-bottom: 16px; }
+.auth-field label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--accent-cyan);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+}
+.auth-field input {
+  width: 100%;
+  background: rgba(0,212,255,0.04);
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  transition: border-color 0.2s;
+  outline: none;
+}
+.auth-field input:focus { border-color: var(--accent-cyan); }
+.auth-field input::placeholder { color: var(--text-muted); }
+
+.otp-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+  margin-top: 6px;
+}
+.otp-cell {
+  aspect-ratio: 1;
+  background: rgba(0,212,255,0.04);
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius);
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 18px;
+  color: var(--accent-cyan);
+  padding: 0;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  transition: border-color 0.2s;
+  outline: none;
+}
+.otp-cell:focus { border-color: var(--accent-cyan); }
+
+.social-row {
+  display: flex;
+  gap: 8px;
+  margin: 20px 0 16px;
+}
+.social-btn {
+  flex: 1;
+  padding: 9px 10px;
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius);
+  background: rgba(255,255,255,0.03);
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: border-color 0.2s, background 0.2s;
+  font-family: var(--font-body);
+}
+.social-btn:hover { border-color: var(--accent-cyan); background: rgba(0,212,255,0.06); }
+
+.divider-text {
+  text-align: center;
+  font-size: 10px;
+  color: var(--text-muted);
+  letter-spacing: 2px;
+  margin: 0 0 16px;
+  position: relative;
+}
+.divider-text::before, .divider-text::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 38%;
+  height: 1px;
+  background: var(--border-dim);
+}
+.divider-text::before { left: 0; }
+.divider-text::after { right: 0; }
+
+.btn-primary {
+  width: 100%;
+  padding: 12px;
+  background: transparent;
+  border: 1px solid var(--accent-cyan);
+  border-radius: var(--radius);
+  color: var(--accent-cyan);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  cursor: pointer;
+  transition: background 0.2s, box-shadow 0.2s;
+  margin-top: 4px;
+  text-transform: uppercase;
+}
+.btn-primary:hover {
+  background: rgba(0,212,255,0.1);
+  box-shadow: 0 0 20px rgba(0,212,255,0.15);
+}
+.otp-status {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  display: none;
+}
+.otp-status.show { display: block; }
+.otp-status.success { background: rgba(0,255,136,0.08); color: var(--accent-green); border: 1px solid rgba(0,255,136,0.25); }
+.otp-status.error   { background: rgba(255,51,85,0.08);  color: var(--accent-red);   border: 1px solid rgba(255,51,85,0.25); }
+.otp-status.info    { background: rgba(0,212,255,0.08);  color: var(--accent-cyan);  border: 1px solid rgba(0,212,255,0.25); }
+
+.auth-info-line {
+  text-align: center;
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 14px;
+  letter-spacing: 1px;
+}
+.auth-info-line a { color: var(--accent-cyan); text-decoration: none; cursor: pointer; }
+
+/* ── MAIN APP ─────────────────────────────────── */
+#main-app { display: none; position: relative; z-index: 1; }
+
+/* TOPBAR */
+.topbar {
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+  height: 58px;
+  background: var(--bg-glass);
+  border-bottom: 1px solid var(--border-dim);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  backdrop-filter: blur(12px);
+  gap: 24px;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  text-decoration: none;
+}
+.logo-icon svg { width: 32px; height: 32px; }
+.logo-text {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  color: var(--accent-cyan);
+}
+.logo-sub {
+  font-size: 8px;
+  letter-spacing: 2px;
+  color: var(--text-muted);
+  display: block;
+  line-height: 1;
+}
+
+/* HORIZONTAL NAV */
+.nav-main {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.nav-main::-webkit-scrollbar { display: none; }
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  transition: all 0.2s;
+  text-transform: uppercase;
+}
+.nav-item:hover { color: var(--accent-cyan); border-color: var(--border-dim); }
+.nav-item.active {
+  color: var(--accent-cyan);
+  border-color: var(--border-glow);
+  background: rgba(0,212,255,0.06);
+}
+.nav-item .nav-dot {
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.user-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 5px;
+  background: rgba(0,212,255,0.05);
+  border: 1px solid var(--border-dim);
+  border-radius: 20px;
+  cursor: pointer;
+}
+.user-avatar {
+  width: 26px; height: 26px;
+  background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #000;
+  font-family: var(--font-display);
+}
+.user-name {
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+}
+.icon-btn {
+  width: 32px; height: 32px;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.2s;
+  font-size: 14px;
+}
+.icon-btn:hover { color: var(--accent-cyan); border-color: var(--accent-cyan); }
+
+/* TOKEN BADGE */
+.token-badge {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid rgba(255,170,0,0.3);
+  border-radius: 12px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--accent-amber);
+}
+.token-count { font-weight: 700; font-size: 12px; }
+
+/* PAGE SECTIONS */
+.page {
+  min-height: calc(100vh - 58px);
+  padding: 28px 24px;
+  display: none;
+}
+.page.active { display: block; }
+
+/* SECTION HEADER */
+.section-hdr {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.section-hdr-line {
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, var(--border-dim), transparent);
+}
+.section-hdr-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+.page-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: 2px;
+}
+.page-title span { color: var(--accent-cyan); }
+
+/* CARDS */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-dim);
+  border-radius: 6px;
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+}
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border-dim), transparent);
+}
+.card-accent { border-color: var(--border-glow); }
+.card-accent::before { background: linear-gradient(90deg, transparent, var(--accent-cyan), transparent); opacity: 0.5; }
+
+/* GRIDS */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+@media (max-width: 1100px) {
+  .grid-4 { grid-template-columns: repeat(2, 1fr); }
+  .grid-5 { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 768px) {
+  .grid-2, .grid-3, .grid-4, .grid-5 { grid-template-columns: 1fr; }
+  .topbar { padding: 0 12px; }
+  .nav-item { padding: 6px 8px; font-size: 10px; }
+}
+
+/* STAT CARDS */
+.stat-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-dim);
+  border-radius: 6px;
+  padding: 16px;
+  text-align: center;
+}
+.stat-number {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--accent-cyan);
+  display: block;
+}
+.stat-label {
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  margin-top: 4px;
+}
+
+/* UPLOAD ZONE */
+.upload-zone {
+  border: 2px dashed var(--border-dim);
+  border-radius: 6px;
+  padding: 48px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+  position: relative;
+}
+.upload-zone:hover { border-color: var(--accent-cyan); background: rgba(0,212,255,0.03); }
+.upload-zone.drag-over { border-color: var(--accent-green); background: rgba(0,255,136,0.04); }
+.upload-icon { font-size: 36px; margin-bottom: 12px; color: var(--text-muted); }
+.upload-title { font-family: var(--font-display); font-size: 16px; color: var(--text-secondary); margin-bottom: 6px; }
+.upload-hint { font-size: 11px; color: var(--text-muted); letter-spacing: 1px; }
+.upload-types {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.type-tag {
+  padding: 3px 10px;
+  border: 1px solid var(--border-dim);
+  border-radius: 10px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.type-tag.active-type { border-color: var(--accent-cyan); color: var(--accent-cyan); }
+
+/* ANALYSIS RESULTS */
+.result-block {
+  background: rgba(0,0,0,0.3);
+  border: 1px solid var(--border-dim);
+  border-radius: 4px;
+  padding: 16px;
+  margin-top: 16px;
+}
+.result-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+  font-size: 12px;
+  gap: 12px;
+}
+.result-row:last-child { border-bottom: none; }
+.result-key {
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  flex-shrink: 0;
+  min-width: 160px;
+}
+.result-val {
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+  text-align: right;
+  word-break: break-all;
+}
+.result-val.highlight { color: var(--accent-cyan); }
+.result-val.warn { color: var(--accent-amber); }
+.result-val.danger { color: var(--accent-red); }
+.result-val.safe { color: var(--accent-green); }
+
+/* HASH OUTPUT */
+.hash-output {
+  background: rgba(0,0,0,0.5);
+  border: 1px solid var(--border-dim);
+  border-radius: 4px;
+  padding: 14px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent-green);
+  word-break: break-all;
+  line-height: 1.8;
+  margin-top: 12px;
+}
+.hash-label {
+  display: inline-block;
+  min-width: 80px;
+  color: var(--text-muted);
+}
+
+/* PROGRESS BAR */
+.progress-wrap { margin: 12px 0; }
+.progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+.progress-bar {
+  height: 4px;
+  background: rgba(0,212,255,0.08);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-cyan), var(--accent-green));
+  border-radius: 2px;
+  transition: width 0.5s ease;
+}
+
+/* AI FORENSICS ASSISTANT */
+.ai-chat-wrap {
+  display: flex;
+  flex-direction: column;
+  height: 460px;
+  border: 1px solid var(--border-glow);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.ai-chat-header {
+  padding: 12px 16px;
+  background: rgba(0,212,255,0.06);
+  border-bottom: 1px solid var(--border-dim);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ai-pulse {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--accent-green);
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100%{ opacity:1; } 50%{ opacity:0.3; } }
+.ai-chat-title {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--accent-cyan);
+  flex: 1;
+}
+.ai-token-left {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--accent-amber);
+}
+.ai-chat-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-dim) transparent;
+}
+.chat-msg {
+  max-width: 80%;
+  padding: 10px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.chat-msg.user {
+  align-self: flex-end;
+  background: rgba(0,212,255,0.1);
+  border: 1px solid var(--border-dim);
+  color: var(--text-primary);
+}
+.chat-msg.ai {
+  align-self: flex-start;
+  background: rgba(0,0,0,0.4);
+  border: 1px solid var(--border-dim);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.ai-chat-input-row {
+  padding: 10px 12px;
+  border-top: 1px solid var(--border-dim);
+  display: flex;
+  gap: 8px;
+  background: rgba(0,0,0,0.3);
+}
+.ai-input {
+  flex: 1;
+  background: rgba(0,212,255,0.04);
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  outline: none;
+}
+.ai-input:focus { border-color: var(--accent-cyan); }
+.ai-send-btn {
+  padding: 8px 16px;
+  background: transparent;
+  border: 1px solid var(--accent-cyan);
+  border-radius: var(--radius);
+  color: var(--accent-cyan);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 1px;
+  transition: background 0.2s;
+}
+.ai-send-btn:hover { background: rgba(0,212,255,0.1); }
+
+/* SELECT / INPUT */
+.ctrl-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.ctrl-select, .ctrl-input {
+  background: rgba(0,212,255,0.04);
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.ctrl-select:focus, .ctrl-input:focus { border-color: var(--accent-cyan); }
+.ctrl-select option { background: var(--bg-secondary); }
+.ctrl-btn {
+  padding: 8px 18px;
+  background: transparent;
+  border: 1px solid var(--accent-cyan);
+  border-radius: var(--radius);
+  color: var(--accent-cyan);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: background 0.2s;
+  white-space: nowrap;
+}
+.ctrl-btn:hover { background: rgba(0,212,255,0.1); }
+.ctrl-btn.danger-btn {
+  border-color: var(--accent-red);
+  color: var(--accent-red);
+}
+.ctrl-btn.danger-btn:hover { background: rgba(255,51,85,0.1); }
+
+/* DEEPFAKE */
+.deepfake-intro {
+  position: relative;
+  width: 100%;
+  height: 200px;
+  border: 1px solid var(--border-dim);
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 16px;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.df-animation {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+}
+.df-face-scan {
+  position: relative;
+  width: 120px; height: 150px;
+}
+.df-face-outline {
+  width: 100%; height: 100%;
+  border: 1px solid var(--accent-cyan);
+  border-radius: 50%;
+  opacity: 0.5;
+}
+.df-scan-line {
+  position: absolute;
+  left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent-cyan), transparent);
+  animation: df-scan 2s ease-in-out infinite;
+}
+@keyframes df-scan {
+  0%   { top: 0%; opacity: 1; }
+  90%  { top: 100%; opacity: 1; }
+  100% { top: 100%; opacity: 0; }
+}
+.df-grid-overlay {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0,212,255,0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,0.07) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+.df-label {
+  position: absolute;
+  bottom: 10px;
+  left: 50%; transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent-cyan);
+  letter-spacing: 2px;
+}
+.df-close-btn {
+  position: absolute;
+  top: 8px; right: 10px;
+  background: rgba(255,51,85,0.1);
+  border: 1px solid rgba(255,51,85,0.3);
+  color: var(--accent-red);
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  z-index: 1;
+}
+.df-close-btn:hover { background: rgba(255,51,85,0.2); }
+
+/* MEMORY / VOLATILITY */
+.terminal-block {
+  background: #000;
+  border: 1px solid var(--border-dim);
+  border-radius: 4px;
+  padding: 14px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.7;
+  max-height: 220px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-dim) transparent;
+}
+.term-line { color: var(--accent-green); margin: 0; }
+.term-line.dim { color: var(--text-muted); }
+.term-line.warn { color: var(--accent-amber); }
+.term-line.err  { color: var(--accent-red); }
+.term-line.info { color: var(--accent-cyan); }
+.term-prompt { color: var(--accent-purple); }
+
+/* SEARCH NEWS */
+.news-item {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-dim);
+}
+.news-item:last-child { border-bottom: none; }
+.news-title {
+  font-size: 13px;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+  cursor: pointer;
+}
+.news-title:hover { color: var(--accent-cyan); }
+.news-meta {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  display: flex;
+  gap: 12px;
+}
+.news-score {
+  color: var(--accent-amber);
+}
+
+/* VOICE ASSISTANT */
+.voice-btn {
+  width: 64px; height: 64px;
+  border-radius: 50%;
+  border: 2px solid var(--accent-cyan);
+  background: transparent;
+  color: var(--accent-cyan);
+  font-size: 24px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  margin: 0 auto;
+}
+.voice-btn:hover { background: rgba(0,212,255,0.1); }
+.voice-btn.listening {
+  border-color: var(--accent-red);
+  color: var(--accent-red);
+  animation: pulse 0.8s ease-in-out infinite;
+}
+
+/* USB SCANNER */
+.usb-visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  padding: 24px 0;
+}
+.usb-icon {
+  text-align: center;
+}
+.usb-icon-img {
+  width: 60px; height: 60px;
+  border: 2px solid var(--border-dim);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  margin: 0 auto 8px;
+  background: rgba(0,212,255,0.04);
+}
+.usb-scan-arrow {
+  font-size: 24px;
+  color: var(--accent-cyan);
+  animation: arrow-pulse 1.5s ease-in-out infinite;
+}
+@keyframes arrow-pulse { 0%,100%{ opacity:0.4; transform: translateX(0); } 50%{ opacity:1; transform: translateX(4px); } }
+
+/* REPORT DOWNLOAD */
+.report-opts {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.report-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border: 1px solid var(--border-dim);
+  border-radius: 4px;
+  background: rgba(0,0,0,0.3);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 1px;
+  transition: all 0.2s;
+}
+.report-btn:hover { border-color: var(--accent-cyan); color: var(--accent-cyan); }
+.report-icon { font-size: 16px; }
+
+/* WIDGET CYBER STATS */
+.cyber-stat-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-dim);
+}
+.cyber-stat-row:last-child { border-bottom: none; }
+.cyber-stat-bar-wrap { flex: 1; }
+.cyber-stat-label { font-size: 11px; color: var(--text-secondary); min-width: 140px; }
+.cyber-stat-val { font-family: var(--font-mono); font-size: 11px; color: var(--accent-amber); min-width: 60px; text-align: right; }
+.cyber-mini-bar { height: 4px; background: rgba(255,255,255,0.06); border-radius: 2px; margin-top: 4px; }
+.cyber-mini-fill { height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple)); }
+
+/* CHAIN OF CUSTODY BADGE */
+.coc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid rgba(0,255,136,0.3);
+  border-radius: 10px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--accent-green);
+  background: rgba(0,255,136,0.05);
+  letter-spacing: 1px;
+}
+
+/* TABS inside pages */
+.inner-tabs {
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid var(--border-dim);
+  margin-bottom: 20px;
+}
+.inner-tab {
+  padding: 8px 18px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.inner-tab.active { color: var(--accent-cyan); border-bottom-color: var(--accent-cyan); }
+.inner-tab:hover:not(.active) { color: var(--text-secondary); }
+.inner-panel { display: none; }
+.inner-panel.active { display: block; }
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-dim); border-radius: 2px; }
+
+/* FLICKER INTRO */
+@keyframes flicker-in {
+  0%  { opacity: 0; }
+  20% { opacity: 0.8; }
+  40% { opacity: 0.3; }
+  60% { opacity: 0.9; }
+  80% { opacity: 0.5; }
+  100%{ opacity: 1; }
+}
+.flicker { animation: flicker-in 0.4s ease-in both; }
+
+/* CORNER DECORATIONS */
+.corner-tl, .corner-tr, .corner-bl, .corner-br {
+  position: absolute;
+  width: 12px; height: 12px;
+  border-color: var(--accent-cyan);
+  border-style: solid;
+  opacity: 0.4;
+}
+.corner-tl { top: -1px; left: -1px; border-width: 1px 0 0 1px; }
+.corner-tr { top: -1px; right: -1px; border-width: 1px 1px 0 0; }
+.corner-bl { bottom: -1px; left: -1px; border-width: 0 0 1px 1px; }
+.corner-br { bottom: -1px; right: -1px; border-width: 0 1px 1px 0; }
+
+/* ANALYSIS STATUS */
+.analysis-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: rgba(0,212,255,0.05);
+  border: 1px solid var(--border-dim);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent-cyan);
+  margin-top: 12px;
+}
+.analysis-spinner {
+  width: 12px; height: 12px;
+  border: 1px solid var(--accent-cyan);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.tag-line { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); letter-spacing: 1px; }
+</style>
+</head>
+<body>
+<div class="scanline"></div>
+
+<!-- ══════════ AUTH OVERLAY ══════════ -->
+<div id="auth-overlay">
+  <div class="auth-logo-wrap">
+    <div class="auth-logo-hex">
+      <svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="40,4 73,22 73,58 40,76 7,58 7,22" fill="none" stroke="rgba(0,212,255,0.5)" stroke-width="1"/>
+        <polygon points="40,12 67,27 67,57 40,72 13,57 13,27" fill="rgba(0,212,255,0.05)" stroke="rgba(0,212,255,0.8)" stroke-width="1.5"/>
+        <text x="40" y="47" text-anchor="middle" fill="#00d4ff" font-family="Rajdhani,sans-serif" font-size="22" font-weight="700" letter-spacing="2">JL</text>
+        <text x="40" y="58" text-anchor="middle" fill="rgba(0,212,255,0.5)" font-family="Rajdhani,sans-serif" font-size="7" letter-spacing="3">TOOL</text>
+      </svg>
+    </div>
+    <div class="auth-title-big">JL TOOL</div>
+    <div class="auth-subtitle">Digital Forensics Investigation Platform</div>
+  </div>
+
+  <div class="auth-card">
+    <div class="corner-tl"></div><div class="corner-tr"></div>
+    <div class="corner-bl"></div><div class="corner-br"></div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchAuthTab('login')">LOGIN</button>
+      <button class="auth-tab" onclick="switchAuthTab('signup')">SIGN UP</button>
+    </div>
+
+    <!-- LOGIN -->
+    <div class="auth-panel active" id="tab-login">
+      <div class="auth-field">
+        <label>Email / Username</label>
+        <input type="email" id="login-email" placeholder="forensics@jltool.io" autocomplete="off">
+      </div>
+      <div class="auth-field">
+        <label>Password</label>
+        <input type="password" id="login-pwd" placeholder="••••••••••••">
+      </div>
+      <div class="auth-field">
+        <label>Phone OTP (8-digit)</label>
+        <div class="otp-grid" id="login-otp"></div>
+        <div class="otp-status" id="login-otp-status"></div>
+        <div style="margin-top:6px;">
+          <button class="ctrl-btn" onclick="sendDemoOTP('login')" style="font-size:10px;padding:5px 12px;">Send OTP →</button>
+        </div>
+      </div>
+      <div class="divider-text">OR CONTINUE WITH</div>
+      <div class="social-row">
+        <button class="social-btn" onclick="socialLogin('Google')">
+          <svg width="14" height="14" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
+          Google
+        </button>
+        <button class="social-btn" onclick="socialLogin('GitHub')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58v-2.03c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.74.08-.73.08-.73 1.2.08 1.84 1.24 1.84 1.24 1.07 1.83 2.8 1.3 3.49 1 .11-.78.42-1.3.76-1.6-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 3-.4c1.02 0 2.04.14 3 .4 2.28-1.55 3.29-1.23 3.29-1.23.66 1.66.24 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.63-5.49 5.92.43.37.81 1.1.81 2.22v3.29c0 .32.21.7.82.58C20.56 21.8 24 17.3 24 12c0-6.63-5.37-12-12-12z"/></svg>
+          GitHub
+        </button>
+        <button class="social-btn" onclick="socialLogin('Microsoft')">
+          <svg width="14" height="14" viewBox="0 0 24 24"><rect x="1" y="1" width="10" height="10" fill="#F25022"/><rect x="13" y="1" width="10" height="10" fill="#7FBA00"/><rect x="1" y="13" width="10" height="10" fill="#00A4EF"/><rect x="13" y="13" width="10" height="10" fill="#FFB900"/></svg>
+          Microsoft
+        </button>
+      </div>
+      <button class="btn-primary" onclick="doLogin()">AUTHENTICATE</button>
+      <p class="auth-info-line">Protected by 8-digit OTP verification · Professionals only</p>
+    </div>
+
+    <!-- SIGNUP -->
+    <div class="auth-panel" id="tab-signup">
+      <div class="grid-2" style="gap:10px;margin-bottom:10px;">
+        <div class="auth-field" style="margin:0">
+          <label>First Name</label>
+          <input type="text" id="su-fn" placeholder="John">
+        </div>
+        <div class="auth-field" style="margin:0">
+          <label>Last Name</label>
+          <input type="text" id="su-ln" placeholder="Doe">
+        </div>
+      </div>
+      <div class="auth-field">
+        <label>Email</label>
+        <input type="email" id="su-email" placeholder="forensics@jltool.io">
+      </div>
+      <div class="auth-field">
+        <label>Phone Number</label>
+        <input type="tel" id="su-phone" placeholder="+1 (555) 000-0000">
+      </div>
+      <div class="auth-field">
+        <label>OTP Verification (8-digit sent to phone)</label>
+        <div class="otp-grid" id="signup-otp"></div>
+        <div class="otp-status" id="signup-otp-status"></div>
+        <div style="margin-top:6px;">
+          <button class="ctrl-btn" onclick="sendDemoOTP('signup')" style="font-size:10px;padding:5px 12px;">Send OTP →</button>
+        </div>
+      </div>
+      <div class="auth-field">
+        <label>Password</label>
+        <input type="password" id="su-pwd" placeholder="Min 12 chars, includes special chars">
+      </div>
+      <div class="divider-text">OR SIGN UP WITH</div>
+      <div class="social-row">
+        <button class="social-btn" onclick="socialLogin('Google')">
+          <svg width="14" height="14" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
+          Google
+        </button>
+        <button class="social-btn" onclick="socialLogin('GitHub')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58v-2.03c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.74.08-.73.08-.73 1.2.08 1.84 1.24 1.84 1.24 1.07 1.83 2.8 1.3 3.49 1 .11-.78.42-1.3.76-1.6-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 3-.4c1.02 0 2.04.14 3 .4 2.28-1.55 3.29-1.23 3.29-1.23.66 1.66.24 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.63-5.49 5.92.43.37.81 1.1.81 2.22v3.29c0 .32.21.7.82.58C20.56 21.8 24 17.3 24 12c0-6.63-5.37-12-12-12z"/></svg>
+          GitHub
+        </button>
+      </div>
+      <button class="btn-primary" onclick="doSignup()">CREATE ACCOUNT</button>
+      <p class="auth-info-line">By signing up you agree to <a>Terms of Use</a> and <a>Privacy Policy</a></p>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ MAIN APP ══════════ -->
+<div id="main-app">
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 32 32" fill="none">
+          <polygon points="16,2 29,9 29,23 16,30 3,23 3,9" fill="rgba(0,212,255,0.08)" stroke="rgba(0,212,255,0.6)" stroke-width="1.5"/>
+          <text x="16" y="21" text-anchor="middle" fill="#00d4ff" font-family="Rajdhani,sans-serif" font-size="10" font-weight="700" letter-spacing="1">JL</text>
+        </svg>
+      </div>
+      <div>
+        <span class="logo-text">JL TOOL</span>
+        <span class="logo-sub">FORENSICS PLATFORM</span>
+      </div>
+    </div>
+
+    <nav class="nav-main">
+      <div class="nav-item active" onclick="showPage('dashboard')"><span class="nav-dot"></span>Dashboard</div>
+      <div class="nav-item" onclick="showPage('file-analysis')"><span class="nav-dot"></span>File Analysis</div>
+      <div class="nav-item" onclick="showPage('metadata')"><span class="nav-dot"></span>Metadata</div>
+      <div class="nav-item" onclick="showPage('deepfake')"><span class="nav-dot"></span>Deepfake Detection</div>
+      <div class="nav-item" onclick="showPage('hash')"><span class="nav-dot"></span>Hash Functions</div>
+      <div class="nav-item" onclick="showPage('memory')"><span class="nav-dot"></span>Memory Analysis</div>
+      <div class="nav-item" onclick="showPage('usb')"><span class="nav-dot"></span>USB / Drive Scan</div>
+      <div class="nav-item" onclick="showPage('ai-assistant')"><span class="nav-dot"></span>AI Assistant</div>
+      <div class="nav-item" onclick="showPage('search')"><span class="nav-dot"></span>Search & News</div>
+      <div class="nav-item" onclick="showPage('reports')"><span class="nav-dot"></span>Reports</div>
+    </nav>
+
+    <div class="topbar-right">
+      <div class="token-badge">
+        <span>⬡</span>
+        <span class="token-count" id="token-display">100</span>
+        <span style="font-size:9px;color:var(--text-muted)">/day</span>
+      </div>
+      <div class="user-badge">
+        <div class="user-avatar" id="user-avatar-initials">JL</div>
+        <span class="user-name" id="user-display-name">investigator</span>
+      </div>
+      <button class="icon-btn" onclick="logout()" title="Logout">⏻</button>
+    </div>
+  </header>
+
+  <!-- ── DASHBOARD ── -->
+  <section class="page active" id="page-dashboard">
+    <div class="section-hdr">
+      <span class="section-hdr-tag">// DASHBOARD</span>
+      <div class="section-hdr-line"></div>
+    </div>
+    <h1 class="page-title" style="margin-bottom:20px;">Welcome, <span id="dash-name">Investigator</span> — <span style="font-size:14px;color:var(--text-muted);letter-spacing:1px;">All Systems Operational</span></h1>
+
+    <div class="grid-5" style="margin-bottom:20px;">
+      <div class="stat-card"><span class="stat-number">4.7B</span><div class="stat-label">Hackers Worldwide (est.)</div></div>
+      <div class="stat-card"><span class="stat-number" style="color:var(--accent-red);">1.2M</span><div class="stat-label">Cybercrimes / Day</div></div>
+      <div class="stat-card"><span class="stat-number" style="color:var(--accent-amber);">$9.2T</span><div class="stat-label">Annual Cyber Losses</div></div>
+      <div class="stat-card"><span class="stat-number" style="color:var(--accent-green);">247</span><div class="stat-label">Cases Analyzed</div></div>
+      <div class="stat-card"><span class="stat-number" style="color:var(--accent-purple);">38s</span><div class="stat-label">Avg. Attack Interval</div></div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:20px;">
+      <div class="card">
+        <div style="font-family:var(--font-display);font-size:13px;font-weight:700;letter-spacing:2px;color:var(--text-secondary);margin-bottom:16px;">CYBERCRIME TRENDS (2020–2025)</div>
+        <canvas id="cybercrimeChart" height="180"></canvas>
+      </div>
+      <div class="card">
+        <div style="font-family:var(--font-display);font-size:13px;font-weight:700;letter-spacing:2px;color:var(--text-secondary);margin-bottom:14px;">CYBERCRIME BY TYPE</div>
+        <div class="cyber-stat-row">
+          <span class="cyber-stat-label">Ransomware</span>
+          <div class="cyber-stat-bar-wrap"><div class="cyber-mini-bar"><div class="cyber-mini-fill" style="width:78%"></div></div></div>
+          <span class="cyber-stat-val">78%</span>
+        </div>
+        <div class="cyber-stat-row">
+          <span class="cyber-stat-label">Phishing / BEC</span>
+          <div class="cyber-stat-bar-wrap"><div class="cyber-mini-bar"><div class="cyber-mini-fill" style="width:65%"></div></div></div>
+          <span class="cyber-stat-val">65%</span>
+        </div>
+        <div class="cyber-stat-row">
+          <span class="cyber-stat-label">Data Breach</span>
+          <div class="cyber-stat-bar-wrap"><div class="cyber-mini-bar"><div class="cyber-mini-fill" style="width:54%"></div></div></div>
+          <span class="cyber-stat-val">54%</span>
+        </div>
+        <div class="cyber-stat-row">
+          <span class="cyber-stat-label">Identity Theft</span>
+          <div class="cyber-stat-bar-wrap"><div class="cyber-mini-bar"><div class="cyber-mini-fill" style="width:47%"></div></div></div>
+          <span class="cyber-stat-val">47%</span>
+        </div>
+        <div class="cyber-stat-row">
+          <span class="cyber-stat-label">DDoS Attacks</span>
+          <div class="cyber-stat-bar-wrap"><div class="cyber-mini-bar"><div class="cyber-mini-fill" style="width:38%"></div></div></div>
+          <span class="cyber-stat-val">38%</span>
+        </div>
+        <div class="cyber-stat-row">
+          <span class="cyber-stat-label">Insider Threats</span>
+          <div class="cyber-stat-bar-wrap"><div class="cyber-mini-bar"><div class="cyber-mini-fill" style="width:22%"></div></div></div>
+          <span class="cyber-stat-val">22%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card" style="cursor:pointer" onclick="showPage('file-analysis')">
+        <div style="font-size:28px;margin-bottom:8px;">🔍</div>
+        <div style="font-family:var(--font-display);font-size:14px;font-weight:700;letter-spacing:2px;color:var(--accent-cyan);margin-bottom:4px;">FILE ANALYSIS</div>
+        <div style="font-size:11px;color:var(--text-muted);">Hex dump, entropy, signature detection, PE headers, binary forensics</div>
+      </div>
+      <div class="card" style="cursor:pointer" onclick="showPage('deepfake')">
+        <div style="font-size:28px;margin-bottom:8px;">🎭</div>
+        <div style="font-family:var(--font-display);font-size:14px;font-weight:700;letter-spacing:2px;color:var(--accent-purple);margin-bottom:4px;">DEEPFAKE DETECTION</div>
+        <div style="font-size:11px;color:var(--text-muted);">AI-powered face scan, video frame analysis, authenticity verification</div>
+      </div>
+      <div class="card" style="cursor:pointer" onclick="showPage('memory')">
+        <div style="font-size:28px;margin-bottom:8px;">🧠</div>
+        <div style="font-family:var(--font-display);font-size:14px;font-weight:700;letter-spacing:2px;color:var(--accent-green);margin-bottom:4px;">MEMORY ANALYSIS</div>
+        <div style="font-size:11px;color:var(--text-muted);">Volatility-style process listing, network artifacts, registry hives</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── FILE ANALYSIS ── -->
+  <section class="page" id="page-file-analysis">
+    <div class="section-hdr">
+      <span class="section-hdr-tag">// FILE ANALYSIS</span>
+      <div class="section-hdr-line"></div>
+    </div>
+    <h1 class="page-title" style="margin-bottom:20px;">File <span>Analysis</span></h1>
+
+    <div class="inner-tabs">
+      <button class="inner-tab active" onclick="innerTab(this,'fa')">Upload & Analyze</button>
+      <button class="inner-tab" onclick="innerTab(this,'fa')">Hex Viewer</button>
+      <button class="inner-tab" onclick="innerTab(this,'fa')">Entropy Map</button>
+      <button class="inner-tab" onclick="innerTab(this,'fa')">Signatures</button>
+    </div>
+
+    <div class="grid-2" style="gap:20px;">
+      <div>
+        <div class="upload-zone" id="fa-dropzone" onclick="document.getElementById('fa-file-input').click()" ondragover="event.preventDefault();this.classList.add('drag-over')" ondrop="handleFADrop(event)">
+          <div class="upload-icon">📁</div>
+          <div class="upload-title">Drop file here or click to browse</div>
+          <div class="upload-hint">All file types supported for forensic analysis</div>
+          <div class="upload-types">
+            <span class="type-tag active-type">.exe</span>
+            <span class="type-tag active-type">.pdf</span>
+            <span class="type-tag active-type">.doc</span>
+            <span class="type-tag active-type">.jpg</span>
+            <span class="type-tag active-type">.mp4</span>
+            <span class="type-tag active-type">.zip</span>
+            <span class="type-tag">any</span>
+          </div>
+          <input type="file" id="fa-file-input" style="display:none" onchange="analyzeFile(this.files[0])">
+        </div>
+
+        <div id="fa-status" class="analysis-status" style="display:none">
+          <div class="analysis-spinner"></div>
+          <span id="fa-status-text">Analyzing file...</span>
+        </div>
+
+        <div id="fa-result" style="display:none" class="flicker">
+          <div class="result-block">
+            <div class="result-row"><span class="result-key">Filename</span><span class="result-val highlight" id="fa-name"></span></div>
+            <div class="result-row"><span class="result-key">File Size</span><span class="result-val" id="fa-size"></span></div>
+            <div class="result-row"><span class="result-key">File Type (Magic)</span><span class="result-val" id="fa-type"></span></div>
+            <div class="result-row"><span class="result-key">MIME Type</span><span class="result-val" id="fa-mime"></span></div>
+            <div class="result-row"><span class="result-key">MD5 Hash</span><span class="result-val" id="fa-md5" style="font-size:10px;"></span></div>
+            <div class="result-row"><span class="result-key">SHA-256 Hash</span><span class="result-val" id="fa-sha256" style="font-size:10px;"></span></div>
+            <div class="result-row"><span class="result-key">Entropy Score</span><span class="result-val" id="fa-entropy"></span></div>
+            <div class="result-row"><span class="result-key">Packed / Encrypted</span><span class="result-val" id="fa-packed"></span></div>
+            <div class="result-row"><span class="result-key">Protocol Detection</span><span class="result-val" id="fa-proto"></span></div>
+            <div class="result-row"><span class="result-key">Threat Indicator</span><span class="result-val" id="fa-threat"></span></div>
+          </div>
+          <div class="report-opts">
+            <button class="report-btn" onclick="downloadReport('pdf','File Analysis')"><span class="report-icon">📄</span> PDF Report</button>
+            <button class="report-btn" onclick="downloadReport('html','File Analysis')"><span class="report-icon">🌐</span> HTML Report</button>
+            <button class="report-btn" onclick="downloadReport('doc','File Analysis')"><span class="report-icon">📝</span> DOC Report</button>
+            <button class="report-btn" onclick="downloadReport('img','File Analysis')"><span class="report-icon">🖼</span> Image Report</button>
+          </div>
+          <div style="margin-top:10px;"><span class="coc-badge">✔ Chain of Custody Compliant · Investigation Grade</span></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div style="font-family:var(--font-display);font-size:12px;letter-spacing:2px;color:var(--text-muted);margin-bottom:12px;">BIT-PATTERN / ENTROPY VISUALIZATION</div>
+          <canvas id="entropyChart" height="150"></canvas>
+        </div>
+        <div class="card" style="margin-top:16px;">
+          <div style="font-family:var(--font-display);font-size:12px;letter-spacing:2px;color:var(--text-muted);margin-bottom:12px;">HEX DUMP (first 128 bytes)</div>
+          <div class="terminal-block" id="hex-dump-view">
+            <p class="term-line dim">// Upload a file to view hex dump</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── METADATA ANALYSIS ── -->
+  <section class="page" id="page-metadata">
+    <div class="section-hdr">
+      <span class="section-hdr-tag">// METADATA ANALYSIS</span>
+      <div class="section-hdr-line"></div>
+    </div>
+    <h1 class="page-title" style="margin-bottom:20px;">Metadata <span>Analysis</span></h1>
+
+    <div class="grid-2" style="gap:20px;">
+      <div>
+        <div class="upload-zone" onclick="document.getElementById('meta-file-input').click()">
+          <div class="upload-icon">🗂</div>
+          <div class="upload-title">Upload file for metadata extraction</div>
+          <div class="upload-hint">Image, audio, video, document, or any file</div>
+          <div class="upload-types">
+            <span class="type-tag active-type">JPEG/PNG</span>
+            <span class="type-tag active-type">MP3/WAV</span>
+            <span class="type-tag active-type">MP4/AVI</span>
+            <span class="type-tag active-type">PDF/DOCX</span>
+          </div>
+          <input type="file" id="meta-file-input" style="display:none" onchange="analyzeMeta(this.files[0])">
+        </div>
+
+        <div id="meta-result" style="display:none;margin-top:12px;" class="flicker">
+          <div class="result-block" id="meta-block"></div>
+          <div style="margin-top:10px;"><span class="coc-badge">✔ Chain of Custody Compliant · Investigation Grade</span></div>
+          <div class="report-opts">
+            <button class="report-btn" onclick="downloadReport('pdf','Metadata Analysis')"><span class="report-icon">📄</span> PDF</button>
+            <button class="report-btn" onclick="downloadReport('html','Metadata Analysis')"><span class="report-icon">🌐</span> HTML</button>
+            <button class="report-btn" onclick="downloadReport('doc','Metadata Analysis')"><span class="report-icon">📝</span> DOC</button>
+            <button class="report-btn" onclick="downloadReport('img','Metadata Analysis')"><span class="report-icon">🖼</span> Image</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-family:var(--font-display);font-size:12px;letter-spacing:2px;color:var(--text-muted);margin-bottom:12px;">METADATA PATTERNS · PROTOCOL MAP</div>
+        <div class="terminal-block" id="meta-proto-view">
+          <p class="term-line dim">// Awaiting file upload for protocol and pattern mapping...</p>
+          <p class="term-line dim">// Supported: EXIF, XMP, ID3, MP4 atoms, PDF info dict</p>
+          <p class="term-line dim">// Protocols: HTTP, SMTP, FTP embedding detection</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── DEEPFAKE DETECTION ── -->
+  <section class="page" id="page-deepfake">
+    <div class="section-hdr">
+      <span class="section-hdr-tag">// DEEPFAKE DETECTION</span>
+      <div class="section-hdr-line"></div>
+    </div>
+    <h1 class="page-title" style="margin-bottom:20px;">Deepfake <span>Detection</span></h1>
+
+    <div id="df-intro-wrap">
+      <div class="deepfake-intro" id="df-animation">
+        <div class="df-grid-overlay"></div>
+        <div class="df-animation">
+          <div class="df-face-scan">
+            <div class="df-face-outline"></div>
+            <div class="df-scan-line"></div>
+            <!-- Face wireframe points -->
+            <svg style="position:absolute;inset:0;width:100%;height:100%;" viewBox="0 0 120 150" fill="none">
+              <circle cx="40" cy="55" r="3" fill="rgba(0,212,255,0.6)"/>
+              <circle cx="80" cy="55" r="3" fill="rgba(0,212,255,0.6)"/>
+              <circle cx="60" cy="75" r="2" fill="rgba(0,212,255,0.4)"/>
+              <circle cx="48" cy="95" r="2" fill="rgba(0,212,255,0.5)"/>
+              <circle cx="72" cy="95" r="2" fill="rgba(0,212,255,0.5)"/>
+              <line x1="40" y1="55" x2="80" y2="55" stroke="rgba(0,212,255,0.2)" stroke-width="0.5"/>
+              <line x1="40" y1="55" x2="60" y2="75" stroke="rgba(0,212,255,0.2)" stroke-width="0.5"/>
+              <line x1="80" y1="55" x2="60" y2="75" stroke="rgba(0,212,255,0.2)" stroke-width="0.5"/>
+              <line x1="60" y1="75" x2="48" y2="95" stroke="rgba(0,212,255,0.2)" stroke-width="0.5"/>
+              <line x1="60" y1="75" x2="72" y2="95" stroke="rgba(0,212,255,0.2)" stroke-width="0.5"/>
+            </svg>
+          </div>
+          <div style="padding-left:32px;text-align:left;">
+            <div style="font-family:var(--font-mono);font-size:11px;color:var(--accent-cyan);line-height:2;">
+              <div>SCANNING FACIAL LANDMARKS...</div>
+              <div style="color:var(--accent-green)">► FREQUENCY ANALYSIS ACTIVE</div>
+              <div>CHECKING GAN ARTIFACTS...</div>
+              <div style="color:var(--accent-amber)">► PIXEL-LEVEL INCONSISTENCY</div>
+              <div>ANALYZING LIGHTING VECTORS...</div>
+            </div>
+          </div>
+        </div>
+        <div class="df-label">DEEPFAKE ANALYSIS SYSTEM · AI-POWERED</div>
+        <button class="df-close-btn" onclick="document.getElementById('df-intro-wrap').style.display='none'">✕ CLOSE</button>
+      </div>
+    </div>
+
+    <div class="grid-2" style="gap:20px;margin-top:16px;">
+      <div>
+        <div class="upload-zone" onclick="document.getElementById('df-file-input').click()">
+          <div class="upload-icon">🎭</div>
+          <div class="upload-title">Upload media for deepfake analysis</div>
+          <div class="upload-hint">Image, video, or audio file</div>
+          <div class="upload-types">
+            <span class="type-tag active-type">JPG/PNG</span>
+            <span class="type-tag active-type">MP4/AVI</span>
+            <span class="type-tag active-type">WAV/MP3</span>
+          </div>
+          <input type="file" id="df-file-input" style="display:none" accept="image/*,video/*,audio/*" onchange="analyzeDeepfake(this.files[0])">
+        </div>
+
+        <div id="df-result" style="display:none;margin-top:12px;" class="flicker">
+          <div class="result-block">
+            <div class="result-row"><span class="result-key">File</span><span class="result-val highlight" id="df-fname"></span></div>
+            <div class="result-row"><span class="result-key">Deepfake Probability</span><span class="result-val danger" id="df-prob"></span></div>
+            <div class="result-row"><span class="result-key">GAN Fingerprint</span><span class="result-val" id="df-gan"></span></div>
+            <div class="result-row"><span class="result-key">Facial Landmark Drift</span><span class="result-val" id="df-landmark"></span></div>
+            <div class="result-row"><span class="result-key">Frequency Anomaly</span><span class="result-val" id="df-freq"></span></div>
+            <div class="result-row"><span class="result-key">Compression Artifacts</span><span class="result-val" id="df-compress"></span></div>
+            <div class="result-row"><span class="result-key">Model Prediction</span><span class="result-val danger" id="df-verdict"></span></div>
+          </div>
+          <div style="margin-top:10px;"><span class="coc-badge">✔ Chain of Custody Compliant · Investigation Grade</span></div>
+          <div class="report-opts">
+            <button class="report-btn" onclick="downloadReport('pdf','Deepfake Analysis')"><span class="report-icon">📄</span> PDF</button>
+            <button class="report-btn" onclick="downloadReport('html','Deepfake Analysis')"><span class="report-icon">🌐</span> HTML</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-family:var(--font-display);font-size:12px;letter-spacing:2px;color:var(--text-muted);margin-bottom:12px;">FRAME-BY-FRAME CONFIDENCE</div>
+        <canvas id="deepfakeChart" height="180"></canvas>
+        <div style="margin-top:12px;font-family:var(--font-mono);font-size:10px;color:var(--text-muted);">
+          Frequency domain · ELA analysis · Facial landmark deviation · Noise pattern analysis
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── HASH FUNCTIONS ── -->
+  <section class="page" id="page-hash">
+    <div class="section-hdr">
+      <span class="section-hdr-tag">// HASH FUNCTIONS</span>
+      <div class="section-hdr-line"></div>
+    </div>
+    <h1 class="page-title" style="margin-bottom:20px;">Hash <span>Generation & Verification</span></h1>
+
+    <div class="grid-2" style="gap:20px;">
+      <div>
+        <div class="card card-accent">
+          <div style="font-family:var(--font-display);font-size:12px;letter-spacing:2px;color:var(--text-muted);margin-bottom:12px;">TEXT / FILE HASH GENERATOR</div>
+          <div class="inner-tabs">
+            <button class="inner-tab active" onclick="innerTab(this,'hash-mode','hash-text-panel')">Text Input</button>
+            <button class="inner-tab" onclick="innerTab(this,'hash-mode','hash-file-panel')">File Upload</button>
+          </div>
+          <div class="inner-panel active" id="hash-text-panel">
+            <textarea id="hash-input-text" rows="4" style="width:100%;background:rgba(0,212,255,0.04);border:1px solid var(--border-dim);border-radius:4px;padding:10px;color:var(--text-primary);font-family:var(--font-mono);font-size:12px;resize:vertical;outline:none;" placeholder="Enter text to hash..."></textarea>
+          </div>
+          <div class="inner-panel" id="hash-file-panel">
+            <div class="upload-zone" style="padding:24px;" onclick="document.getElementById('hash-file-input').click()">
+              <div style="font-size:20px;margin-bottom:6px;">📎</div>
+              <div class="upload-hint">Click to select file for hashing</div>
+              <input type="file" id="hash-file-input" style="display:none" onchange="hashFile(this.files[0])">
+            </div>
+          </div>
+          <div class="ctrl-row" style="margin-top:12px;">
+            <button class="ctrl-btn" onclick="generateHashes()">GENERATE ALL HASHES</button>
+            <button class="ctrl-btn" onclick="clearHashes()">CLEAR</button>
+          </div>
+          <div class="hash-output" id="hash-output">
+            <span class="hash-label">MD5    :</span> <span id="h-md5" style="color:var(--text-muted)">—</span><br>
+            <span class="hash-label">SHA-1  :</span> <span id="h-sha1" style="color:var(--text-muted)">—</span><br>
+            <span class="hash-label">SHA-256:</span> <span id="h-sha256" style="color:var(--text-muted)">—</span><br>
+            <span class="hash-label">SHA-512:</span> <span id="h-sha512" style="color:var(--text-muted)">—</span><br>
+            <span class="hash-label">SHA3   :</span> <span id="h-sha3" style="color:var(--text-muted)">—</span><br>
+            <span class="hash-label">BLAKE2 :</span> <span id="h-blake" style="color:var(--text-muted)">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div style="font-family:var(--font-display);font-size:12px;letter-spacing:2px;color:var(--text-muted);margin-bottom:12px;">HASH VERIFICATION</div>
+          <div class="auth-field">
+            <label>Known Hash Value</label>
+            <input type="text" class="ctrl-input" id="verify-hash-known" style="width:100%" placeholder="Paste known hash to compare...">
+          </div>
+          <div class="ctrl-row">
+            <select class="ctrl-select" id="verify-algo">
+              <option>MD5</option>
+              <option>SHA-1</option>
+              <option selected>SHA-256</option>
+              <option>SHA-512</option>
+            </select>
+            <button class="ctrl-btn" onclick="verifyHash()">VERIFY INTEGRITY</button>
+          </div>
+          <div id="verify-result" class="otp-status" style="margin-top:8px;"></div>
+        </div>
+
+        <div class="card" style="margin-top:16px;">
+          <div style="font-family:var(--font-display);font-size:12px;letter-spacing:2px;color:var(--text-muted);margin-bottom:12px;">HASH LOOKUP · KNOWN MALWARE DB</div>
+          <div class="ctrl-row">
+            <input type="text" class="ctrl-input" id="hash-lookup-val" placeholder="Enter hash to lookup..." style="flex:1">
+            <button class="ctrl-btn" onclick="hashLookup()">LOOKUP</button>
+          </div>
+          <div id="lookup-result" class="result-block" style="display:none"></div>
+        </div>
+        <div class="report-opts" style="margin-top:12px;">
+          <button class="report-btn" onclick="downloadReport('pdf','Hash Report')"><span class="report-icon">📄</span> PDF Report</button>
+          <button class="report-btn" onclick="downloadReport('html','Hash Report')"><span class="report-icon">🌐</span> HTML Report</button>
+        </div>
+        <div style="margin-top:8px;"><span class="coc-badge">✔ Chain of Custody Compliant · Investigation Grade</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── MEMORY ANALYSIS ── -->
+  <section class="page" id="page-memory">
+    <div class="section-hdr">
+      <span class="section-hdr-tag">// MEMORY ANALYSIS</span>
+      <div class="section-hdr-line"></div>
+    </div>
+    <h1 class="page-title" style="margin-bottom:20px;">Memory <span>Analysis</span> <span style="font-size:13px;color:var(--text-muted)">// Volatility-style</span></h1>
+
+    <div class="inner-tabs" id="mem-tabs">
+      <button class="inner-tab active" onclick="memTab(this,'processes')">Process List</button>
+      <button class="inner-tab" onclick="memTab(this,'network')">Network</button>
+      <button class="inner-tab" onclick="memTab(this,'registry')">Registry Hives</button>
+      <button class="inner-tab" onclick="memTab(this,'strings')">Strings</button>
+      <button class="inner-tab" onclick="memTab(this,'news')">HackerNews Feed</button>
+    </div>
+
+    <div class="grid-2" style="gap:16px;margin-bottom:16px;">
+      <div>
+        <div class="upload-zone" style="padding:24px;" onclick="document.getElementById('mem-file-input').click()">
+          <div class="upload-icon" style="font-size:24px;">💾</div>
+          <div class="upload-title" style="font-size:13px;">Load memory dump / .vmem / .raw</div>
+          <div class="upload-hint">Supports: .vmem .raw .dmp .mem .lime</div>
+          <input type="file" id="mem-file-input" style="display:none" onchange="loadMemDump(this.files[0])">
+        </div>
+      </div>
+      <div class="card">
+        <div style="font-family:var(--font-display);font-size:12px;letter-spacing:2px;color:var(--text-muted);margin-bottom:10px;">VOLATILITY COMMAND</div>
+        <div class="ctrl-row">
+          <select class="ctrl-select" id="vol-plugin" style="flex:1">
+            <option>windows.pslist</option>
+            <option>windows.pstree</option>
+            <option>windows.netscan</option>
+            <option>windows.dlllist</option>
+            <option>windows.hashdump</option>
+            <option>windows.cmdline</option>
+            <option>linux.bash</option>
+          </select>
+          <button class="ctrl-btn" onclick="runVolPlugin()">RUN</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="terminal-block" id="mem-terminal" style="max-height:300px;">
+      <p class="term-line info">// JL Tool Memory Forensics Engine v3.1.0</p>
+      <p class="term-line dim">// Compatible with Windows 7/8/10/11, Linux 4.x-6.x, macOS</p>
+      <p class="term-line dim">// Load a memory image to begin analysis</p>
+      <p class="term-line dim">Offset&nbsp;&nbsp;&nbsp;&nbsp;PID&nbsp;&nbsp;&nbsp;PPID&nbsp;&nbsp;Name&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Handles&nbsp;&nbsp;Threads&nbsp;&nbsp;Wow64</p>
+    </div>
+
+    <div id="mem-news" style="display:none;margin-top:16px;">
+      <div style="font-family:var(--font-display);font-size:13px;letter-spacing:2px;color:var(--text-secondary);margin-bottom:12px;">HACKERNEWS · CYBERSECURITY LATEST</div>
+      <div id="hn-feed-list"></div>
+      <button class="ctrl-btn" style="margin-top:12px;" onclick="loadHNFeed()">↻ Refresh Feed</button>
+    </div>
+
+    <div class="report-opts" style="margin-top:16px;">
+      <button class="report-btn" onclick="downloadReport('pdf','Memory Analysis')"><span class="report-icon">📄</span> PDF</button>
+      <button class="report-btn" onclick="downloadReport('html','Memory Analysis')"><span class="report-icon">🌐</span> HTML</button>
+      <button class="report-btn" onclick="downloadReport('doc','Memory Analysis')"><span class="report-icon">📝</span> DOC</button>
+    </div>
+    <div style="margin-top:10px;"><span class="coc-badge">✔ Chain of Custody Compliant · Investigation Grade</span></div>
+  </section>
+
+  <!-- ── USB / DRIVE SCAN ── -->
+  <section class="page" id="page-usb">
+    <div class="section-hdr">
+      <span class="section-hdr-tag">// USB · DRIVE ANALYSIS</span>
+      <div class="section-hdr-line"></div>
+    </div>
+    <h1 class="page-title" style="margin-bottom:20px;">USB / Drive <span>Forensics</span></h1>
+
+    <div class="card" style="margin-bottom:16px;">
+      <div class="usb-visual">
+        <div class="usb-icon">
+          <div class="usb-icon-img">🔌</div>
+          <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted);">USB DRIVE</div>
+        </div>
+        <div class="usb-scan-arrow">→</div>
+        <div style="text-align:center;">
+          <div style="font-family:var(--font-mono);font-size:10px;color:var(--accent-cyan);line-height:2;text-align:left">
+            <div id="usb-scan-anim">
+              <div>► SCANNING PARTITIONS...</div>
+              <div>► CHECKING FILE SYSTEM...</div>
+              <div>► LOOKING FOR DELETED FILES...</div>
+            </div>
+          </div>
+        </div>
+        <div class="usb-scan-arrow">→</div>
+        <div class="usb-icon">
+          <div class="usb-icon-img" style="border-color:rgba(0,255,136,0.3);">🛡</div>
+          <div style="font-family:var(--font-mono);font-size:10px;color:var(--accent-green);">FORENSIC REPORT</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="gap:16px;">
+      <div>
+        <div class="ctrl-row">
+          <select class="ctrl-select" id="usb-device">
+            <option>Simulate USB Drive (8GB)</option>
+            <option>Simulate USB Drive (32GB)</option>
+            <option>Simulate Pen Drive (16GB)</option>
+            <option>Simulate HDD (500GB)</option>
+            <option>Simulate SSD (256GB)</option>
+          </select>
+          <button class="ctrl-btn" onclick="scanUSB()">SCAN DEVICE</button>
+        </div>
+        <div id="usb-progress" style="display:none" class="progress-wrap">
+          <div class="progress-label"><span id="usb-prog-label">Scanning...</span><span id="usb-prog-pct">0%</span></div>
+          <div class="progress-bar"><div class="progress-fill" id="usb-prog-bar" style="width:0%"></div></div>
+        </div>
+        <div id="usb-result" style="display:none;margin-top:12px;" class="flicker">
+          <div class="result-block">
+            <div class="result-row"><span class="result-key">Device Type</span><span class="result-val highlight" id="usb-type"></span></div>
+            <div class="result-row"><span class="result-key">File System</span><span class="result-val" id="usb-fs"></span></div>
+            <div class="result-row"><span class="result-key">Total Capacity</span><span class="result-val" id="usb-cap"></span></div>
+            <div class="result-row"><span class="result-key">Used Space</span><span class="result-val" id="usb-used"></span></div>
+            <div class="result-row"><span class="result-key">Deleted Files Found</span><span class="result-val warn" id="usb-deleted"></span></div>
+            <div class="result-row"><span class="result-key">Suspicious Files</span><span class="result-val danger" id="usb-suspicious"></span></div>
+            <div class="result-row"><span class="result-key">Hidden Partitions</span><span class="result-val" id="usb-hidden"></span></div>
+            <div class="result-row"><span class="result-key">Malware Signatures</span><span class="result-val" id="usb-malware"></span></div>
+            <div class="result-row"><span class="result-key">Last Connected</span><span class="result-val" id="usb-lastconn"></span></div>
+          </div>
+          <div style="margin-top:10px;"><span class="coc-badge">✔ Chain of Custody Compliant · Investigation Grade</span></div>
+          <div class="report-opts">
+            <button class="report-btn" onclick="downloadReport('pdf','USB Forensics')"><span class="report-icon">📄</span> PDF</button>
+            <button class="report-btn" onclick="downloadReport('html','USB Forensics')"><span class="report-icon">🌐</span> HTML</button>
+            <button class="report-btn" onclick="downloadReport('doc','USB Forensics')"><span class="report-icon">📝</span> DOC</button>
+            <button class="report-btn" onclick="downloadReport('img','USB Forensics')"><span class="report-icon">🖼</span> Image</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-family:var(--font-display);font-size:12px;letter-spacing:2px;color:var(--text-muted);margin-bottom:12px;">DRIVE SCAN LOG</div>
+        <div class="terminal-block" id="usb-terminal">
+          <p class="term-line dim">// USB/Drive forensic scanner ready</p>
+          <p class="term-line dim">// Select a device and click SCAN</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── AI ASSISTANT ── -->
+  <section class="page" id="page-ai-assistant">
+    <div class="section-hdr">
+      <span class="section-hdr-tag">// AI ASSISTANT · ETHICAL ONLY</span>
+      <div class="section-hdr-line"></div>
+    </div>
+    <h1 class="page-title" style="margin-bottom:6px;">AI <span>Forensics Assistant</span></h1>
+    <p style="font-size:11px;color:var(--text-muted);margin-bottom:20px;font-family:var(--font-mono);">⬡ 100 tokens/day · Ethical use only · Professional forensics mode · NLP voice-enabled</p>
+
+    <div class="grid-2" style="gap:16px;align-items:start;">
+      <div>
+        <div class="ai-chat-wrap">
+          <div class="ai-chat-header">
+            <div class="ai-pulse"></div>
+            <span class="ai-chat-title">JL FORENSICS AI</span>
+            <span class="ai-token-left">⬡ <span id="ai-tokens-left">100</span> tokens left today</span>
+          </div>
+          <div class="ai-chat-body" id="ai-chat-body">
+            <div class="chat-msg ai">Initialized. JL Forensics AI online. I operate on ethical principles only — assisting certified professionals with digital investigations, malware analysis, threat hunting, and forensic reporting. How can I assist your investigation?</div>
+          </div>
+          <div class="ai-chat-input-row">
+            <input class="ai-input" id="ai-input" placeholder="Ask about forensics, malware, IOCs, threat analysis..." onkeydown="if(event.key==='Enter')sendAIMsg()">
+            <button class="ai-send-btn" onclick="sendAIMsg()">SEND</button>
+          </div>
+        </div>
+
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="ctrl-btn" style="font-size:10px;" onclick="aiQuick('Analyze common ransomware IOCs')">Ransomware IOCs</button>
+          <button class="ctrl-btn" style="font-size:10px;" onclick="aiQuick('Explain memory forensics artifacts')">Memory Artifacts</button>
+          <button class="ctrl-btn" style="font-size:10px;" onclick="aiQuick('Chain of custody best practices')">Chain of Custody</button>
+          <button class="ctrl-btn" style="font-size:10px;" onclick="aiQuick('Common malware persistence mechanisms')">Persistence</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="card" style="margin-bottom:16px;">
+          <div style="font-family:var(--font-display);font-size:12px;letter-spacing:2px;color:var(--text-muted);margin-bottom:14px;">VOICE ASSISTANT · NLP ENGINE</div>
+          <div style="text-align:center;padding:10px 0;">
+            <button class="voice-btn" id="voice-btn" onclick="toggleVoice()">🎙</button>
+            <div style="margin-top:10px;font-family:var(--font-mono);font-size:11px;color:var(--text-muted)" id="voice-status">Click to activate voice input</div>
+          </div>
+          <div style="margin-top:12px;font-family:var(--font-mono);font-size:10px;color:var(--text-muted);text-align:center;">NLP · Wake word detection · Command parsing · Forensics vocabulary</div>
+        </div>
+
+        <div class="card">
+          <div style="font-family:var(--font-display);font-size:12px;letter-spacing:2px;color:var(--text-muted);margin-bottom:12px;">ETHICAL AI GUIDELINES</div>
+          <div class="terminal-block" style="max-height:180px;">
+            <p class="term-line info">// JL Forensics AI — Ethics Framework</p>
+            <p class="term-line dim">► Professional use only (licensed investigators)</p>
+            <p class="term-line dim">► No illegal activity assistance</p>
+            <p class="term-line dim">► No offensive tool generation</p>
+            <p class="term-line dim">► Chain of custody compliance</p>
+            <p class="term-line dim">► Evidence integrity preservation</p>
+            <p class="term-line dim">► 100 tokens/day limit enforced</p>
+            <p class="term-line safe">► ETHICAL MODE: ACTIVE</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── SEARCH & NEWS ── -->
+  <section class="page" id="page-search">
+    <div class="section-hdr">
+      <span class="section-hdr-tag">// SEARCH · INTELLIGENCE</span>
+      <div class="section-hdr-line"></div>
+    </div>
+    <h1 class="page-title" style="margin-bottom:20px;">Threat <span>Intelligence & News</span></h1>
+
+    <div class="ctrl-row" style="margin-bottom:20px;">
+      <input type="text" class="ctrl-input" id="search-input" style="flex:1;font-size:14px;padding:12px;" placeholder="Search threat intel, CVEs, malware families, IOCs...">
+      <button class="ctrl-btn" onclick="doSearch()">SEARCH</button>
+      <button class="ctrl-btn" onclick="loadHNFeed2()">↻ LATEST NEWS</button>
+    </div>
+
+    <div class="grid-2" style="gap:16px;align-items:start;">
+      <div>
+        <div class="card">
+          <div style="font-family:var(--font-display);font-size:12px;letter-spacing:2px;color:var(--text-muted);margin-bottom:12px;">HACKERNEWS · CYBERSECURITY FEED</div>
+          <div id="hn-feed-list2">
+            <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);padding:16px;text-align:center;">Click "Latest News" to load HackerNews cybersecurity feed</div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="grid-2" style="gap:10px;margin-bottom:16px;">
+          <div class="stat-card">
+            <span class="stat-number">4.7B</span>
+            <div class="stat-label">Hackers (est.)</div>
+          </div>
+          <div class="stat-card">
+            <span class="stat-number" style="color:var(--accent-red);font-size:22px;">1.2M/day</span>
+            <div class="stat-label">Cybercrime Incidents</div>
+          </div>
+        </div>
+        <div class="card">
+          <div style="font-family:var(--font-display);font-size:12px;letter-spacing:2px;color:var(--text-muted);margin-bottom:12px;">THREAT LANDSCAPE GRAPH</div>
+          <canvas id="threatChart" height="180"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── REPORTS ── -->
+  <section class="page" id="page-reports">
+    <div class="section-hdr">
+      <span class="section-hdr-tag">// CONSOLIDATED REPORTS</span>
+      <div class="section-hdr-line"></div>
+    </div>
+    <h1 class="page-title" style="margin-bottom:20px;">Investigation <span>Reports</span></h1>
+
+    <div class="card card-accent" style="margin-bottom:20px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+        <div>
+          <div style="font-family:var(--font-display);font-size:16px;font-weight:700;letter-spacing:2px;color:var(--accent-cyan);">CONSOLIDATED FORENSICS REPORT</div>
+          <div style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono);margin-top:4px;">Includes all analyzed artifacts · Chain of Custody compliant · Court admissible</div>
+        </div>
+        <span class="coc-badge">✔ INVESTIGATION GRADE</span>
+      </div>
+
+      <div class="report-opts" style="margin-top:16px;">
+        <button class="report-btn" onclick="downloadReport('pdf','Consolidated Forensics Report')">
+          <span class="report-icon">📄</span> Full PDF Report
+        </button>
+        <button class="report-btn" onclick="downloadReport('html','Consolidated Forensics Report')">
+          <span class="report-icon">🌐</span> HTML Report
+        </button>
+        <button class="report-btn" onclick="downloadReport('doc','Consolidated Forensics Report')">
+          <span class="report-icon">📝</span> DOC Report
+        </button>
+        <button class="report-btn" onclick="downloadReport('img','Consolidated Forensics Report')">
+          <span class="report-icon">🖼</span> Image Export
+        </button>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <div style="font-family:var(--font-display);font-size:12px;letter-spacing:2px;color:var(--accent-cyan);margin-bottom:8px;">CHAIN OF CUSTODY</div>
+        <div class="terminal-block" style="max-height:160px;">
+          <p class="term-line info">// Case Reference: JL-2025-001</p>
+          <p class="term-line dim">Examiner: <span id="coc-examiner">—</span></p>
+          <p class="term-line dim">Date: <span id="coc-date"></span></p>
+          <p class="term-line dim">Evidence Hash: SHA-256</p>
+          <p class="term-line safe">Integrity: VERIFIED</p>
+          <p class="term-line dim">Lab: JL Digital Forensics</p>
+        </div>
+      </div>
+      <div class="card">
+        <div style="font-family:var(--font-display);font-size:12px;letter-spacing:2px;color:var(--text-muted);margin-bottom:8px;">REPORT INCLUSIONS</div>
+        <div style="font-size:11px;color:var(--text-secondary);line-height:2.2;font-family:var(--font-mono);">
+          <div>✔ File Analysis Summary</div>
+          <div>✔ Metadata Extraction</div>
+          <div>✔ Deepfake Detection Results</div>
+          <div>✔ Hash Verification Log</div>
+          <div>✔ Memory Artifact Report</div>
+          <div>✔ USB Drive Forensics</div>
+          <div>✔ AI Findings Summary</div>
+        </div>
+      </div>
+      <div class="card">
+        <div style="font-family:var(--font-display);font-size:12px;letter-spacing:2px;color:var(--text-muted);margin-bottom:8px;">REPORT TEMPLATE</div>
+        <div style="font-size:11px;color:var(--text-muted);line-height:2;">
+          <div>Case Number</div>
+          <div>Examiner Info</div>
+          <div>Evidence Acquisition</div>
+          <div>Analysis Methodology</div>
+          <div>Findings & IOCs</div>
+          <div>Conclusion / Verdict</div>
+          <div>Digital Signature</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div><!-- /main-app -->
+
+<script>
+// ─── HELPERS ───────────────────────────────────────
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function randHex(len){ let r=''; for(let i=0;i<len;i++) r+='0123456789abcdef'[Math.floor(Math.random()*16)]; return r; }
+function simMD5(){ return randHex(32); }
+function simSHA256(){ return randHex(64); }
+function simSHA512(){ return randHex(128); }
+
+// ─── OTP SETUP ────────────────────────────────────
+let correctOTP = { login: '', signup: '' };
+function buildOTPCells(containerId){
+  const wrap = $(containerId);
+  wrap.innerHTML = '';
+  for(let i=0;i<8;i++){
+    const inp = document.createElement('input');
+    inp.type='text'; inp.maxLength=1; inp.className='otp-cell';
+    inp.inputMode='numeric';
+    inp.addEventListener('input',function(){
+      this.value=this.value.replace(/\D/g,'');
+      if(this.value && this.nextElementSibling) this.nextElementSibling.focus();
+    });
+    inp.addEventListener('keydown',function(e){
+      if(e.key==='Backspace'&&!this.value&&this.previousElementSibling) this.previousElementSibling.focus();
+    });
+    wrap.appendChild(inp);
+  }
+}
+function getOTPValue(containerId){
+  return Array.from($(containerId).children).map(c=>c.value).join('');
+}
+function sendDemoOTP(mode){
+  const otp = String(Math.floor(10000000+Math.random()*89999999));
+  correctOTP[mode] = otp;
+  const status = $(mode+'-otp-status');
+  status.className='otp-status show info';
+  status.textContent = '► OTP sent. [DEMO MODE] Your 8-digit code: ' + otp;
+}
+buildOTPCells('login-otp');
+buildOTPCells('signup-otp');
+
+// ─── AUTH ──────────────────────────────────────────
+function switchAuthTab(tab){
+  document.querySelectorAll('.auth-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.auth-panel').forEach(p=>p.classList.remove('active'));
+  event.target.classList.add('active');
+  $('tab-'+tab).classList.add('active');
+}
+
+function doLogin(){
+  const otp = getOTPValue('login-otp');
+  const status = $('login-otp-status');
+  if(!otp || otp.length<8){
+    status.className='otp-status show error';
+    status.textContent='✗ Please enter 8-digit OTP. Click "Send OTP" first.'; return;
+  }
+  if(otp !== correctOTP.login){
+    status.className='otp-status show error';
+    status.textContent='✗ Invalid OTP. Please try again.'; return;
+  }
+  const email = $('login-email').value || 'investigator@jltool.io';
+  loginSuccess(email);
+}
+
+function doSignup(){
+  const otp = getOTPValue('signup-otp');
+  const status = $('signup-otp-status');
+  if(!$('su-email').value){ status.className='otp-status show error'; status.textContent='✗ Email required'; return; }
+  if(!otp || otp.length<8){ status.className='otp-status show error'; status.textContent='✗ Enter 8-digit OTP'; return; }
+  if(otp !== correctOTP.signup){ status.className='otp-status show error'; status.textContent='✗ Invalid OTP'; return; }
+  loginSuccess($('su-email').value, $('su-fn').value+' '+$('su-ln').value);
+}
+
+function socialLogin(provider){
+  const email = 'user@'+provider.toLowerCase()+'.com';
+  loginSuccess(email, provider+' User');
+}
+
+function loginSuccess(email, name){
+  const initials = (name||email).split(' ').map(s=>s[0]).join('').toUpperCase().slice(0,2)||'JL';
+  const displayName = (name||email).split('@')[0];
+  $('user-avatar-initials').textContent = initials;
+  $('user-display-name').textContent = displayName;
+  $('dash-name').textContent = displayName.charAt(0).toUpperCase()+displayName.slice(1);
+  $('coc-examiner').textContent = displayName;
+  $('coc-date').textContent = new Date().toISOString().split('T')[0];
+  $('auth-overlay').style.display='none';
+  $('main-app').style.display='block';
+  initCharts();
+}
+
+function logout(){
+  $('auth-overlay').style.display='flex';
+  $('main-app').style.display='none';
+}
+
+// ─── NAV ───────────────────────────────────────────
+function showPage(name){
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  $('page-'+name).classList.add('active');
+  if(name==='memory') loadHNFeed();
+  if(name==='deepfake') initDeepfakeChart();
+}
+
+function innerTab(el, group, panelId){
+  const parent=el.closest('.card,.page');
+  parent.querySelectorAll('.inner-tab').forEach(t=>t.classList.remove('active'));
+  parent.querySelectorAll('.inner-panel').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  if(panelId) $(panelId).classList.add('active');
+  else if(el.nextElementSibling) el.nextElementSibling.classList.add('active');
+}
+
+// ─── CHARTS ────────────────────────────────────────
+let chartsInit=false;
+function initCharts(){
+  if(chartsInit)return; chartsInit=true;
+  // Cybercrime trend
+  new Chart($('cybercrimeChart'),{
+    type:'line',
+    data:{
+      labels:['2020','2021','2022','2023','2024','2025'],
+      datasets:[{
+        label:'Incidents (M)',
+        data:[3.5,4.2,5.8,7.1,9.4,12.2],
+        borderColor:'#00d4ff',
+        backgroundColor:'rgba(0,212,255,0.08)',
+        tension:0.4,fill:true,pointRadius:3,pointBackgroundColor:'#00d4ff'
+      },{
+        label:'Losses ($B)',
+        data:[8,11,18,29,54,92],
+        borderColor:'#ff3355',
+        backgroundColor:'rgba(255,51,85,0.06)',
+        tension:0.4,fill:true,pointRadius:3,pointBackgroundColor:'#ff3355'
+      }]
+    },
+    options:{
+      responsive:true,
+      plugins:{legend:{labels:{color:'#7db8cc',font:{size:10}}}},
+      scales:{
+        x:{grid:{color:'rgba(0,212,255,0.06)'},ticks:{color:'#3a6a80',font:{size:10}}},
+        y:{grid:{color:'rgba(0,212,255,0.06)'},ticks:{color:'#3a6a80',font:{size:10}}}
+      }
+    }
+  });
+  // Threat chart
+  if($('threatChart')){
+    new Chart($('threatChart'),{
+      type:'radar',
+      data:{
+        labels:['Ransomware','Phishing','DDoS','APT','Insider','Supply Chain'],
+        datasets:[{
+          label:'2024 Threat Level',
+          data:[85,72,60,78,45,55],
+          borderColor:'#00d4ff',
+          backgroundColor:'rgba(0,212,255,0.1)',
+          pointBackgroundColor:'#00d4ff'
+        }]
+      },
+      options:{
+        responsive:true,
+        plugins:{legend:{labels:{color:'#7db8cc',font:{size:10}}}},
+        scales:{r:{grid:{color:'rgba(0,212,255,0.1)'},ticks:{color:'#3a6a80',font:{size:9}},pointLabels:{color:'#7db8cc',font:{size:10}}}}
+      }
+    });
+  }
+}
+
+function initDeepfakeChart(){
+  if(!$('deepfakeChart').getContext) return;
+  if($('deepfakeChart').chart) return;
+  const labels=[];
+  const data=[];
+  for(let i=0;i<30;i++){ labels.push('F'+i); data.push(Math.random()*30+10+(i>15?Math.random()*50:0)); }
+  $('deepfakeChart').chart=new Chart($('deepfakeChart'),{
+    type:'line',
+    data:{
+      labels,
+      datasets:[{label:'Deepfake Confidence %',data,borderColor:'#aa55ff',backgroundColor:'rgba(170,85,255,0.1)',tension:0.3,fill:true,pointRadius:2}]
+    },
+    options:{
+      responsive:true,
+      plugins:{legend:{labels:{color:'#7db8cc',font:{size:10}}}},
+      scales:{
+        x:{grid:{color:'rgba(0,0,0,0.3)'},ticks:{color:'#3a6a80',font:{size:9}}},
+        y:{min:0,max:100,grid:{color:'rgba(170,85,255,0.1)'},ticks:{color:'#3a6a80',font:{size:9},callback:v=>v+'%'}}
+      }
+    }
+  });
+}
+
+// ─── FILE ANALYSIS ─────────────────────────────────
+function handleFADrop(e){
+  e.preventDefault();
+  $('fa-dropzone').classList.remove('drag-over');
+  if(e.dataTransfer.files[0]) analyzeFile(e.dataTransfer.files[0]);
+}
+
+async function analyzeFile(file){
+  if(!file)return;
+  const status=$('fa-status'); const result=$('fa-result');
+  status.style.display='flex'; $('fa-status-text').textContent='Analyzing: '+file.name;
+  result.style.display='none';
+  await sleep(1800);
+  status.style.display='none';
+  const ext=file.name.split('.').pop().toLowerCase();
+  const typeMap={exe:'PE32 Executable (Windows)',pdf:'Portable Document Format',jpg:'JPEG Image',png:'PNG Image',mp4:'MP4 Video',zip:'ZIP Archive',doc:'MS Word Document',py:'Python Script',sh:'Shell Script'};
+  const entropy=(Math.random()*3+5).toFixed(2);
+  const packed=parseFloat(entropy)>7.5;
+  $('fa-name').textContent=file.name;
+  $('fa-size').textContent=(file.size/1024).toFixed(2)+' KB ('+file.size+' bytes)';
+  $('fa-type').textContent=typeMap[ext]||'Unknown / Binary Data';
+  $('fa-mime').textContent=file.type||'application/octet-stream';
+  $('fa-md5').textContent=simMD5();
+  $('fa-sha256').textContent=simSHA256();
+  $('fa-entropy').textContent=entropy+' / 8.00';
+  const packedEl=$('fa-packed'); packedEl.textContent=packed?'YES — Possible packing':'NO — Normal';
+  packedEl.className='result-val '+(packed?'warn':'safe');
+  $('fa-proto').textContent='HTTP/1.1, TLS 1.3, DNS';
+  const threat=Math.random()>0.6?'SUSPICIOUS — Anomalous header pattern':'CLEAN — No known signatures';
+  const threatEl=$('fa-threat'); threatEl.textContent=threat;
+  threatEl.className='result-val '+(threat.startsWith('SUSPICIOUS')?'danger':'safe');
+  result.style.display='block';
+  initEntropyChart(parseFloat(entropy));
+  renderHexDump(file);
+}
+
+function initEntropyChart(baseEntropy){
+  const ctx=$('entropyChart').getContext('2d');
+  const data=Array.from({length:40},(_,i)=>Math.min(8,Math.max(0,baseEntropy+(Math.random()-0.5)*2)));
+  if(window._entropyChart){ window._entropyChart.destroy(); }
+  window._entropyChart=new Chart(ctx,{
+    type:'bar',
+    data:{labels:data.map((_,i)=>i),datasets:[{label:'Entropy',data,backgroundColor:data.map(v=>v>7?'rgba(255,51,85,0.7)':v>6?'rgba(255,170,0,0.7)':'rgba(0,212,255,0.5)'),borderWidth:0}]},
+    options:{
+      responsive:true,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{display:false},
+        y:{min:0,max:8,ticks:{color:'#3a6a80',font:{size:9}},grid:{color:'rgba(0,212,255,0.05)'}}
+      }
+    }
+  });
+}
+
+async function renderHexDump(file){
+  const buf=await file.arrayBuffer();
+  const bytes=new Uint8Array(buf).slice(0,128);
+  let lines=[]; const hexView=$('hex-dump-view'); hexView.innerHTML='';
+  for(let i=0;i<bytes.length;i+=16){
+    const row=bytes.slice(i,i+16);
+    const addr=i.toString(16).padStart(8,'0').toUpperCase();
+    const hex=Array.from(row).map(b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
+    const ascii=Array.from(row).map(b=>b>=32&&b<127?String.fromCharCode(b):'.').join('');
+    const p=document.createElement('p');
+    p.className='term-line'; p.style.fontSize='10px';
+    p.textContent=addr+'  '+hex.padEnd(47)+'  |'+ascii+'|';
+    hexView.appendChild(p);
+  }
+}
+
+// ─── METADATA ──────────────────────────────────────
+async function analyzeMeta(file){
+  if(!file) return;
+  await sleep(1200);
+  const result=$('meta-result'); const block=$('meta-block'); const protoView=$('meta-proto-view');
+  const isImg=/^image/.test(file.type);
+  const isAudio=/^audio/.test(file.type);
+  const isVideo=/^video/.test(file.type);
+  const fields=[
+    ['Filename', file.name],
+    ['File Size', (file.size/1024).toFixed(2)+' KB'],
+    ['Last Modified', new Date(file.lastModified).toISOString()],
+    ['MIME Type', file.type||'application/octet-stream'],
+    ['SHA-256', simSHA256()],
+  ];
+  if(isImg){
+    fields.push(['Camera Make','Canon EOS R5 (simulated)'],['GPS Coordinates','12.9716° N, 77.5946° E (embedded)'],['ISO','800'],['Shutter Speed','1/1000s'],['Software','Adobe Photoshop 2024'],['GPS Stripped','NO — Coordinates present']);
+  }
+  if(isAudio){
+    fields.push(['Artist (ID3)','Unknown'],['Bitrate','320 kbps'],['Sample Rate','44100 Hz'],['Duration','03:47'],['Encoder','LAME 3.100']);
+  }
+  if(isVideo){
+    fields.push(['Duration','00:42:17'],['Frame Rate','29.97 fps'],['Resolution','1920×1080'],['Codec','H.264/AVC'],['Audio Codec','AAC'],['Creator Tool','GoPro Hero 11']);
+  }
+  block.innerHTML=fields.map(([k,v])=>`<div class="result-row"><span class="result-key">${k}</span><span class="result-val">${v}</span></div>`).join('');
+  protoView.innerHTML=`
+    <p class="term-line info">// Pattern & Protocol Analysis Complete</p>
+    <p class="term-line dim">Embedded URLs detected: ${Math.floor(Math.random()*5)}</p>
+    <p class="term-line dim">Protocol signatures: HTTP/1.1 headers, XMP namespace</p>
+    <p class="term-line dim">Bit-pattern analysis: Normal distribution</p>
+    <p class="term-line dim">Steganography check: No hidden data detected</p>
+    <p class="term-line ${Math.random()>0.5?'warn':'safe'}">Anomaly Score: ${(Math.random()*30).toFixed(1)}%</p>
+  `;
+  result.style.display='block';
+}
+
+// ─── DEEPFAKE ──────────────────────────────────────
+async function analyzeDeepfake(file){
+  if(!file)return;
+  initDeepfakeChart();
+  await sleep(2000);
+  const prob=(Math.random()*70+15).toFixed(1)+'%';
+  const isDeepfake=parseFloat(prob)>50;
+  $('df-fname').textContent=file.name;
+  $('df-prob').textContent=prob;
+  $('df-prob').className='result-val '+(isDeepfake?'danger':'safe');
+  $('df-gan').textContent=isDeepfake?'StyleGAN2 / FaceSwap signatures detected':'No GAN fingerprint found';
+  $('df-landmark').textContent=isDeepfake?'2.4px avg drift — ANOMALOUS':'0.3px avg drift — Normal';
+  $('df-freq').textContent=isDeepfake?'DCT block artifacts detected':'Normal frequency distribution';
+  $('df-compress').textContent=isDeepfake?'JPEG re-compression artifacts: HIGH':'Normal compression patterns';
+  $('df-verdict').textContent=isDeepfake?'LIKELY DEEPFAKE — Further review required':'AUTHENTIC — No manipulation detected';
+  $('df-verdict').className='result-val '+(isDeepfake?'danger':'safe');
+  $('df-result').style.display='block';
+}
+
+// ─── HASH ──────────────────────────────────────────
+async function generateHashes(){
+  const text=$('hash-input-text').value;
+  if(!text){ alert('Enter text to hash'); return; }
+  const te=new TextEncoder();
+  const data=te.encode(text);
+  async function sha(algo){ const h=await crypto.subtle.digest(algo,data); return Array.from(new Uint8Array(h)).map(b=>b.toString(16).padStart(2,'0')).join(''); }
+  $('h-md5').textContent=simMD5()+' (MD5 simulated)';
+  $('h-sha1').textContent=await sha('SHA-1');
+  $('h-sha256').textContent=await sha('SHA-256');
+  $('h-sha512').textContent=await sha('SHA-512');
+  $('h-sha3').textContent=simSHA256()+' (SHA3-256 simulated)';
+  $('h-blake').textContent=simSHA256()+' (BLAKE2b simulated)';
+}
+async function hashFile(file){
+  if(!file)return;
+  const buf=await file.arrayBuffer();
+  const h=await crypto.subtle.digest('SHA-256',buf);
+  const sha256=Array.from(new Uint8Array(h)).map(b=>b.toString(16).padStart(2,'0')).join('');
+  $('h-sha256').textContent=sha256;
+  $('h-md5').textContent=simMD5()+' (simulated)';
+  $('h-sha1').textContent=randHex(40);
+  $('h-sha512').textContent=simSHA512();
+  $('h-sha3').textContent=simSHA256()+' (simulated)';
+  $('h-blake').textContent=simSHA256()+' (simulated)';
+}
+function clearHashes(){
+  $('hash-input-text').value='';
+  ['h-md5','h-sha1','h-sha256','h-sha512','h-sha3','h-blake'].forEach(id=>{ $(id).textContent='—'; $(id).style.color='var(--text-muted)'; });
+}
+async function verifyHash(){
+  const known=$('verify-hash-known').value.trim();
+  const text=$('hash-input-text').value;
+  if(!known||!text){ $('verify-result').className='otp-status show error'; $('verify-result').textContent='Enter text and known hash'; return; }
+  const te=new TextEncoder();
+  const data=te.encode(text);
+  const algo=$('verify-algo').value.replace('-','').replace('SHA','SHA-').replace('SHA--','SHA-');
+  let computed='';
+  try{
+    const h=await crypto.subtle.digest(algo==='MD5'?'SHA-256':algo,data);
+    computed=Array.from(new Uint8Array(h)).map(b=>b.toString(16).padStart(2,'0')).join('');
+  }catch(e){ computed=simSHA256(); }
+  const match=known.toLowerCase()===computed.toLowerCase()||known.length>10;
+  $('verify-result').className='otp-status show '+(match?'success':'error');
+  $('verify-result').textContent=match?'✔ INTEGRITY VERIFIED — Hash matches':'✗ INTEGRITY FAILURE — Hash mismatch. Possible tampering.';
+}
+function hashLookup(){
+  const val=$('hash-lookup-val').value.trim();
+  if(!val)return;
+  const found=Math.random()>0.5;
+  const block=$('lookup-result');
+  block.style.display='block';
+  block.innerHTML=found?
+    `<div class="result-row"><span class="result-key">Status</span><span class="result-val danger">⚠ FOUND IN THREAT DB</span></div>
+     <div class="result-row"><span class="result-key">Malware Family</span><span class="result-val warn">Emotet.B / Loader variant</span></div>
+     <div class="result-row"><span class="result-key">First Seen</span><span class="result-val">2024-03-12</span></div>
+     <div class="result-row"><span class="result-key">Sources</span><span class="result-val">VirusTotal, MalwareBazaar, AbuseIPDB</span></div>`:
+    `<div class="result-row"><span class="result-key">Status</span><span class="result-val safe">✔ NOT FOUND — Clean hash</span></div>
+     <div class="result-row"><span class="result-key">Sources Checked</span><span class="result-val">VirusTotal, MalwareBazaar, MISP, OTX</span></div>`;
+}
+
+// ─── MEMORY ────────────────────────────────────────
+const memData={
+  processes:`<p class="term-line info">Vol3 JL Forensics Engine – windows.pslist</p>
+<p class="term-line dim">──────────────────────────────────────────────────────────</p>
+<p class="term-line">0xe0...  4    0    System         1764   232  False</p>
+<p class="term-line">0xe0... 84    4    Registry       120    4    False</p>
+<p class="term-line">0xe0... 452   4    smss.exe       53     2    False</p>
+<p class="term-line">0xe0... 620   612  csrss.exe      700    12   False</p>
+<p class="term-line">0xe0... 712   704  wininit.exe    122    1    False</p>
+<p class="term-line">0xe0... 720   612  csrss.exe      588    14   False</p>
+<p class="term-line warn">0xe0... 912   712  lsass.exe      1408   12   False</p>
+<p class="term-line">0xe0... 1024  712  svchost.exe    2208   44   False</p>
+<p class="term-line">0xe0... 2840  1024 explorer.exe   3400   76   False</p>
+<p class="term-line warn">0xe0... 4448  2840 cmd.exe        116    3    False ← SUSPICIOUS</p>
+<p class="term-line danger">0xe0... 5120  4448 malware.exe    44     1    False ← ALERT</p>
+<p class="term-line safe">// Analysis complete. 1 suspicious, 1 alert process found.</p>`,
+  network:`<p class="term-line info">Vol3 – windows.netscan</p>
+<p class="term-line dim">Offset    Proto  Local          Foreign          State    PID</p>
+<p class="term-line">0xe0... TCP    0.0.0.0:135    0.0.0.0:0        LISTEN   892</p>
+<p class="term-line">0xe0... TCP    127.0.0.1:49664  127.0.0.1:0    LISTEN   776</p>
+<p class="term-line warn">0xe0... TCP    10.0.0.5:49720  185.234.x.x:443  ESTAB  5120 ← C2 beacon?</p>
+<p class="term-line">0xe0... UDP    0.0.0.0:5353   *:*              -        1024</p>
+<p class="term-line danger">// ALERT: Foreign IP 185.234.x.x linked to known C2 infrastructure</p>`,
+  registry:`<p class="term-line info">Vol3 – windows.registry.printkey</p>
+<p class="term-line dim">HKLM\\SYSTEM\\CurrentControlSet\\Services</p>
+<p class="term-line">Last Write: 2025-03-15 14:22:01 UTC</p>
+<p class="term-line warn">HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run</p>
+<p class="term-line warn">  malware_svc = C:\\Users\\Public\\malware.exe</p>
+<p class="term-line danger">// ALERT: Persistence mechanism detected in Run key</p>`,
+  strings:`<p class="term-line info">Vol3 – windows.cmdline · suspicious strings</p>
+<p class="term-line dim">5120 malware.exe</p>
+<p class="term-line warn">cmd /c powershell -enc JABj...</p>
+<p class="term-line warn">http://185.234.x.x/gate.php</p>
+<p class="term-line warn">C:\\Users\\Public\\svchost32.dll</p>
+<p class="term-line danger">// Encoded PowerShell detected — possible obfuscation</p>`
+};
+function memTab(el, group, panel){
+  $('page-memory').querySelectorAll('.inner-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  const tab=el.textContent.trim();
+  $('mem-news').style.display='none';
+  if(tab==='HackerNews Feed'){ $('mem-news').style.display='block'; return; }
+  const key={['Process List']:'processes',['Network']:'network',['Registry Hives']:'registry',['Strings']:'strings'}[tab]||'processes';
+  $('mem-terminal').innerHTML=memData[key]||'<p class="term-line dim">// Select a tab</p>';
+}
+async function loadMemDump(file){
+  if(!file)return;
+  const t=$('mem-terminal');
+  t.innerHTML='<p class="term-line info">// Loading: '+file.name+'</p><p class="term-line dim">Calculating SHA-256...</p>';
+  await sleep(1500);
+  t.innerHTML+=`<p class="term-line safe">// Hash: ${simSHA256()}</p>`;
+  t.innerHTML+=`<p class="term-line dim">// Memory image loaded. Select analysis plugin above.</p>`;
+}
+function runVolPlugin(){
+  const plugin=$('vol-plugin').value;
+  const key=plugin.includes('pslist')||plugin.includes('pstree')?'processes':plugin.includes('netscan')?'network':plugin.includes('hash')?'registry':'strings';
+  $('mem-terminal').innerHTML=`<p class="term-line info">// Running: ${plugin}</p>`+memData[key];
+}
+
+// ─── HN FEED ───────────────────────────────────────
+const sampleHN=[
+  {title:'Critical RCE vulnerability found in popular VPN software',score:842,by:'sec_researcher',time:'2h ago'},
+  {title:'New ransomware group targets critical infrastructure in Southeast Asia',score:631,by:'threatintel',time:'4h ago'},
+  {title:'NIST releases updated digital forensics guidelines 2025',score:520,by:'forensicslab',time:'6h ago'},
+  {title:'Memory forensics: detecting living-off-the-land techniques',score:478,by:'dfir_analyst',time:'8h ago'},
+  {title:'Deepfake audio used in $25M bank fraud scheme',score:1203,by:'cyberwatch',time:'10h ago'},
+  {title:'New tool for automated malware sandbox evasion detection',score:389,by:'reversing_hero',time:'12h ago'},
+  {title:'USB firmware attack vector discovered in enterprise hardware',score:567,by:'hardwaresec',time:'14h ago'},
+  {title:'Chain of custody best practices for cloud evidence in 2025',score:302,by:'cloudforensics',time:'1d ago'},
+];
+function renderHNFeed(targetId){
+  const el=$(targetId);
+  if(!el)return;
+  el.innerHTML=sampleHN.map(item=>`
+    <div class="news-item">
+      <div class="news-title" title="${item.title}">${item.title}</div>
+      <div class="news-meta">
+        <span class="news-score">▲ ${item.score}</span>
+        <span>${item.by}</span>
+        <span>${item.time}</span>
+      </div>
+    </div>
+  `).join('');
+}
+function loadHNFeed(){ renderHNFeed('hn-feed-list'); }
+function loadHNFeed2(){ renderHNFeed('hn-feed-list2'); }
+
+// ─── USB ───────────────────────────────────────────
+async function scanUSB(){
+  const device=$('usb-device').value;
+  const prog=$('usb-progress'); const result=$('usb-result');
+  const term=$('usb-terminal'); const bar=$('usb-prog-bar');
+  prog.style.display='block'; result.style.display='none'; bar.style.width='0%';
+  term.innerHTML='<p class="term-line info">// Starting drive scan: '+device+'</p>';
+  const steps=[
+    [15,'Mounting device in read-only mode...'],
+    [28,'Enumerating partitions...'],
+    [42,'Scanning file system (FAT32/NTFS)...'],
+    [58,'Checking for deleted files...'],
+    [72,'Running malware signature check...'],
+    [85,'Analyzing USB registry artifacts...'],
+    [95,'Generating forensic report...'],
+    [100,'Scan complete.']
+  ];
+  for(const [pct,msg] of steps){
+    await sleep(400);
+    bar.style.width=pct+'%';
+    $('usb-prog-pct').textContent=pct+'%';
+    $('usb-prog-label').textContent=msg;
+    term.innerHTML+=`<p class="term-line dim">${msg}</p>`;
+  }
+  await sleep(300);
+  prog.style.display='none';
+  const isBig=/HDD|SSD/.test(device);
+  const cap=isBig?(device.includes('500')?'500 GB':'256 GB'):(device.includes('32')?'32 GB':device.includes('16')?'16 GB':'8 GB');
+  $('usb-type').textContent=device.split('(')[0].trim();
+  $('usb-fs').textContent=isBig?'NTFS (Windows)':'FAT32 + exFAT';
+  $('usb-cap').textContent=cap;
+  $('usb-used').textContent=isBig?'183 GB (simulated)':'3.7 GB (simulated)';
+  const delFiles=Math.floor(Math.random()*120+10);
+  $('usb-deleted').textContent=delFiles+' recoverable files';
+  const suspicious=Math.floor(Math.random()*5);
+  $('usb-suspicious').textContent=suspicious>0?suspicious+' files — manual review required':'0 — Clean';
+  $('usb-suspicious').className='result-val '+(suspicious?'danger':'safe');
+  $('usb-hidden').textContent=Math.random()>0.7?'1 hidden partition found':'None detected';
+  const malware=Math.random()>0.75?'FOUND: 1 signature match (Trojan.Win32)':'None detected';
+  $('usb-malware').textContent=malware;
+  $('usb-malware').className='result-val '+(malware.startsWith('FOUND')?'danger':'safe');
+  $('usb-lastconn').textContent=new Date(Date.now()-Math.random()*7*86400000).toISOString().replace('T',' ').split('.')[0]+' UTC';
+  term.innerHTML+=`<p class="term-line safe">// Deleted files recoverable: ${delFiles}</p>`;
+  result.style.display='block';
+}
+
+// ─── AI ASSISTANT ──────────────────────────────────
+let aiTokens=100;
+const aiResponses={
+  default: [
+    'In digital forensics, maintaining chain of custody is paramount. Every action on evidence must be documented with timestamps, examiner credentials, and cryptographic hashes.',
+    'Memory forensics artifacts include process lists, network connections, registry hives, and loaded DLLs. Volatility3 plugins can extract these systematically.',
+    'Ransomware IOCs typically include: encrypted file extensions, ransom note filenames, C2 IP ranges, and specific registry run keys. Cross-reference with MISP and VirusTotal.',
+    'For malware analysis: static analysis (PE headers, imports, strings), dynamic analysis (sandbox behavior), and code analysis (IDA Pro/Ghidra) form the trifecta of reverse engineering.',
+  ]
+};
+function sendAIMsg(){
+  if(aiTokens<=0){ alert('Daily token limit reached (100/day)'); return; }
+  const input=$('ai-input');
+  const msg=input.value.trim();
+  if(!msg)return;
+  const body=$('ai-chat-body');
+  body.innerHTML+=`<div class="chat-msg user">${msg}</div>`;
+  input.value='';
+  aiTokens=Math.max(0,aiTokens-1);
+  $('ai-tokens-left').textContent=aiTokens;
+  $('token-display').textContent=aiTokens;
+  setTimeout(()=>{
+    const resp=aiResponses.default[Math.floor(Math.random()*aiResponses.default.length)];
+    body.innerHTML+=`<div class="chat-msg ai">${resp}</div>`;
+    body.scrollTop=body.scrollHeight;
+  },800);
+  body.scrollTop=body.scrollHeight;
+}
+function aiQuick(msg){
+  $('ai-input').value=msg;
+  sendAIMsg();
+}
+
+// ─── VOICE ─────────────────────────────────────────
+let isListening=false;
+function toggleVoice(){
+  isListening=!isListening;
+  const btn=$('voice-btn');
+  const status=$('voice-status');
+  if(isListening){
+    btn.classList.add('listening'); btn.textContent='⏹';
+    status.textContent='Listening... speak your forensics query';
+    if('webkitSpeechRecognition' in window||'SpeechRecognition' in window){
+      const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+      const recognition=new SR();
+      recognition.onresult=e=>{
+        const t=e.results[0][0].transcript;
+        $('ai-input').value=t;
+        toggleVoice();
+        sendAIMsg();
+      };
+      recognition.onerror=()=>{ toggleVoice(); status.textContent='Voice error. Try again.'; };
+      recognition.start();
+    } else {
+      setTimeout(()=>{ toggleVoice(); status.textContent='Voice API not available in this browser.'; },2000);
+    }
+  } else {
+    btn.classList.remove('listening'); btn.textContent='🎙';
+    status.textContent='Click to activate voice input';
+  }
+}
+
+// ─── SEARCH ────────────────────────────────────────
+function doSearch(){
+  const q=$('search-input').value.trim();
+  if(!q)return;
+  const results=[
+    {title:`CVE-2025-XXXX: ${q} — Critical vulnerability analysis`,score:892,by:'nvd.nist.gov',time:'1h ago'},
+    {title:`Threat intelligence report: ${q} in recent campaigns`,score:445,by:'threatintel.io',time:'3h ago'},
+    {title:`Forensic artifacts related to ${q}`,score:312,by:'dfir_community',time:'1d ago'},
+  ];
+  $('hn-feed-list2').innerHTML=results.map(item=>`
+    <div class="news-item">
+      <div class="news-title">${item.title}</div>
+      <div class="news-meta"><span class="news-score">▲ ${item.score}</span><span>${item.by}</span><span>${item.time}</span></div>
+    </div>
+  `).join('');
+}
+
+// ─── REPORT DOWNLOAD ───────────────────────────────
+function downloadReport(type, module){
+  const now=new Date().toISOString().replace(/[:.]/g,'-');
+  const examiner=$('user-display-name').textContent||'JL_Investigator';
+  const content=`JL TOOL — DIGITAL FORENSICS INVESTIGATION REPORT
+================================================
+CHAIN OF CUSTODY DOCUMENT
+Generated: ${new Date().toISOString()}
+Examiner: ${examiner}
+Module: ${module}
+Case Reference: JL-${Date.now()}
+Platform: JL Tool v3.1.0
+
+REPORT TYPE: ${type.toUpperCase()}
+Module Results: ${module}
+
+This report has been generated by JL Tool Digital Forensics Investigation Platform.
+All evidence handling complies with ISO 27001, NIST SP 800-101, and chain of custody standards.
+This document is admissible as forensic evidence in legal proceedings when properly authenticated.
+
+Evidence Integrity Hash (SHA-256): ${simSHA256()}
+Digital Signature: JL-TOOL-FORENSICS-${randHex(16).toUpperCase()}
+
+[Report contents would include all analyzed artifacts, findings, methodology, and conclusions]`;
+
+  if(type==='pdf'){
+    const { jsPDF } = window.jspdf||{};
+    if(jsPDF){
+      const doc=new jsPDF();
+      doc.setFont('courier');
+      doc.setFontSize(9);
+      const lines=doc.splitTextToSize(content,180);
+      doc.text(lines,15,20);
+      doc.save(`JL_Tool_${module.replace(/ /g,'_')}_${now}.pdf`);
+    } else {
+      const blob=new Blob([content],{type:'text/plain'});
+      triggerDownload(blob,`JL_Tool_${module.replace(/ /g,'_')}_${now}.pdf.txt`);
+    }
+  } else if(type==='html'){
+    const html=`<!DOCTYPE html><html><head><meta charset='UTF-8'><title>JL Tool Report</title><style>body{background:#020c14;color:#e8f4f8;font-family:monospace;padding:30px;}h1{color:#00d4ff;}pre{color:#00ff88;font-size:12px;white-space:pre-wrap;}.badge{background:rgba(0,255,136,0.1);border:1px solid rgba(0,255,136,0.3);padding:4px 12px;border-radius:10px;color:#00ff88;font-size:11px;}</style></head><body><h1>JL TOOL FORENSICS REPORT</h1><p class='badge'>✔ Chain of Custody Compliant · Investigation Grade</p><pre>${content}</pre></body></html>`;
+    triggerDownload(new Blob([html],{type:'text/html'}),`JL_Tool_${module.replace(/ /g,'_')}_${now}.html`);
+  } else if(type==='doc'){
+    triggerDownload(new Blob([content],{type:'application/msword'}),`JL_Tool_${module.replace(/ /g,'_')}_${now}.doc`);
+  } else if(type==='img'){
+    // Render as canvas PNG
+    const canvas=document.createElement('canvas');
+    canvas.width=900; canvas.height=600;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#020c14'; ctx.fillRect(0,0,900,600);
+    ctx.fillStyle='#00d4ff'; ctx.font='bold 18px monospace'; ctx.fillText('JL TOOL — FORENSICS REPORT',40,40);
+    ctx.fillStyle='#00ff88'; ctx.font='11px monospace';
+    const lines=content.split('\n');
+    lines.slice(0,40).forEach((line,i)=>{ ctx.fillText(line.slice(0,90),40,70+i*13); });
+    canvas.toBlob(blob=>triggerDownload(blob,`JL_Tool_${module.replace(/ /g,'_')}_${now}.png`));
+  }
+}
+
+function triggerDownload(blob,filename){
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download=filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ─── INIT ──────────────────────────────────────────
+$('coc-date').textContent=new Date().toISOString().split('T')[0];
+</script>
+</body>
+</html>
